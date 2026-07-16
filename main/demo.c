@@ -15,9 +15,15 @@ int32_t on_modem_event_id = MODEM_EVENT_UNKNOWN;
 
 //操作nvs时用的句柄
 nvs_handle_t my_nvs_handle;
-//设置休眠时间
-uint64_t sleep_time_ok=60;//正常休眠时间(秒)
-uint64_t sleep_time_err=30;//错误休眠时间(秒)
+//设置休眠时间(秒)
+uint64_t sleep_time_ok=60;//正常休眠时间(60秒)
+uint64_t sleep_time_err=30;//错误休眠时间(30秒)
+
+//任务句柄
+TaskHandle_t TaskHandle_queue_task = NULL; 
+TaskHandle_t TaskHandle_http_camera_task = NULL;
+TaskHandle_t TaskHandle_sntp_task = NULL;
+TaskHandle_t TaskHandle_uart_init_4g_task = NULL;
 
 //时间
 time_t time1 = 0;
@@ -27,6 +33,57 @@ struct tm timeinfo = { 0 };
 
 #define sleep_gpio_pin         GPIO_NUM_18  //设置唤醒引脚,不使用可设置为 -1
 #define sleep_gpio_wakeup_type WAKEUP_TYPE_LOW_LEVEL  //设置唤醒方式
+
+/*休眠前清理资源***************************************************************************************************************************************************************/
+void prepare_to_sleep(void)
+{
+    ESP_LOGI(TAG, "Preparing to sleep...");
+    
+    // 1. 关闭WiFi
+    esp_wifi_stop();
+    ESP_LOGI(TAG, "WiFi stopped");
+    
+    // 2. 关闭4G模块（GPIO45控制）
+    gpio_set_level(45, 0);  // 假设GPIO45控制4G电源
+    vTaskDelay(pdMS_TO_TICKS(100));
+    ESP_LOGI(TAG, "4G module powered off");
+
+    // 获取当前正在执行清理的任务句柄
+    TaskHandle_t current_task = xTaskGetCurrentTaskHandle();
+
+    // 3. 安全删除其他任务（如果是当前任务则跳过，防止流程中断）
+    if (TaskHandle_http_camera_task != NULL && TaskHandle_http_camera_task != current_task) {
+        vTaskDelete(TaskHandle_http_camera_task);
+        TaskHandle_http_camera_task = NULL;
+        ESP_LOGI(TAG, "http_camera_task deleted");
+    }
+    
+    if (TaskHandle_sntp_task != NULL && TaskHandle_sntp_task != current_task) {
+        vTaskDelete(TaskHandle_sntp_task);
+        TaskHandle_sntp_task = NULL;
+        ESP_LOGI(TAG, "sntp_task deleted");
+    }
+    
+    if (TaskHandle_uart_init_4g_task != NULL && TaskHandle_uart_init_4g_task != current_task) {
+        vTaskDelete(TaskHandle_uart_init_4g_task);
+        TaskHandle_uart_init_4g_task = NULL;
+        ESP_LOGI(TAG, "uart_init_4g_task deleted");
+    }
+
+    // 把队列处理任务也纳入安全清理范围
+    extern TaskHandle_t TaskHandle_queue_task; 
+    if (TaskHandle_queue_task != NULL && TaskHandle_queue_task != current_task) {
+        vTaskDelete(TaskHandle_queue_task);
+        TaskHandle_queue_task = NULL;
+        ESP_LOGI(TAG, "QueueHandleTask deleted");
+    }
+    
+    // 4. 强制任务切换，确保其他任务释放资源
+    taskYIELD();
+    vTaskDelay(pdMS_TO_TICKS(500));
+    
+    ESP_LOGI(TAG, "Prepare to sleep completed");
+}
 
 //sleep_time:休眠时间(us); gpio_num:使用哪个引脚唤醒(GPIO0-GPIO21);  gpio_wakeup_type:高电平或低电平唤醒
 void sleep_time_gpio_wakeup(uint64_t sleep_time, gpio_num_t gpio_num, struct_gpio_wakeup_type gpio_wakeup_type) 
@@ -104,7 +161,7 @@ void queue_data_send(void *data, size_t data_len,enum_data_type data_type)
 static void QueueHandleTask(void *arg)
 {
     struct_queue_data *queue_data;
-    int msg_id=0;
+    // int msg_id=0;
     int len=0;
     char *malloc_buff = (char *) malloc(1501);
     cJSON *json_parse,*json_value;
@@ -160,13 +217,16 @@ static void QueueHandleTask(void *arg)
                         sleep_time_err = json_value->valueint;
                         /*打开*/     //操作的表格名字 //以读写模式打开
                         nvs_open("storage", NVS_READWRITE, &my_nvs_handle);
-                        nvs_set_i32(my_nvs_handle, "sleep_time_err", sleep_time_err);
+                        nvs_set_i32(my_nvs_handle, "sleep_time_err", sleep_time_err);  // 保存秒值
                         nvs_commit(my_nvs_handle);
                         nvs_close(my_nvs_handle);
                     }
 
-                    //设置休眠
-                    sleep_time_gpio_wakeup(sleep_time_ok*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                    // 休眠前清理资源
+                    prepare_to_sleep();
+                    
+                    ESP_LOGI(TAG, "MQTT processed, sleep for %llu seconds", sleep_time_ok);
+                    sleep_time_gpio_wakeup((uint64_t)sleep_time_ok * 1000 * 1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                 }
                 if(json_parse) cJSON_Delete(json_parse);//释放内存
             }
@@ -183,7 +243,7 @@ QueueHandle_t QueueHandle;
 void queue_data_init(int Priority, uint32_t StackDepth)//队列传输数据通用模板
 {   
     QueueHandle = xQueueCreate(QueueHandleQueueLength, sizeof(struct_queue_data *)); //创建队列   
-    xTaskCreate(QueueHandleTask, "QueueHandleTask", StackDepth, NULL, Priority, NULL);
+    xTaskCreate(QueueHandleTask, "QueueHandleTask", StackDepth, NULL, Priority, &TaskHandle_queue_task);
 
     SemaphoreHandleQueueHandleTaskSend = xSemaphoreCreateBinary();
     xSemaphoreGive(SemaphoreHandleQueueHandleTaskSend);
@@ -326,7 +386,7 @@ static void uart_init_4g_task(void *pvParameters)
 {
     char *uart_recv_data = (char *) malloc(500);
     int len=0;
-    float float_value;
+    // float float_value;
     int int_value;
 
     struct tm struct_tm={0};
@@ -353,6 +413,11 @@ static void uart_init_4g_task(void *pvParameters)
                 } else {  
                     ESP_LOGE(TAG, "modem_vbat_value err\n");  
                 }
+            }
+            else
+            {
+                ESP_LOGW(TAG, "No response from 4G module, may be powered off");
+                break; // 退出循环
             }
         }
         else if (modem_year == 0)//获取时间
@@ -445,6 +510,9 @@ static void uart_init_4g_task(void *pvParameters)
         }
         vTaskDelay(pdMS_TO_TICKS(500));
     }
+    free(uart_recv_data);
+    TaskHandle_uart_init_4g_task = NULL; 
+    vTaskDelete(NULL);
 }
 
 
@@ -481,12 +549,11 @@ esp_err_t _http_event_handler(esp_http_client_event_t *event)
     }
     return ESP_OK;
 }
-TaskHandle_t TaskHandle_http_camera_task;
 
 static void http_camera_task(void *pvParameters)
 {
     int len;
-    int errCnt=0;int okCnt=0;int err=0;
+    int errCnt=0;int okCnt=0;
     camera_fb_t *fb = NULL;
     esp_err_t res = ESP_OK;
     size_t _jpg_buf_len;
@@ -499,7 +566,7 @@ static void http_camera_task(void *pvParameters)
 
     //http
     esp_http_client_config_t config = {
-        .url = "http://192.168.0.3:8081/PHP/audio_camera1.php",//或者https://mnifdv.cn/PHP/audio_camera1.php
+        .url = "http://118.31.169.196/audio_camera2.php",//或者https://mnifdv.cn/PHP/audio_camera1.php
         .method = HTTP_METHOD_POST,
         .event_handler = _http_event_handler,
         .buffer_size_tx = 1460*17,
@@ -543,10 +610,9 @@ static void http_camera_task(void *pvParameters)
             vTaskDelay(pdMS_TO_TICKS(500));
             errCnt ++;
             if (errCnt>=3)
-            {
-                #if 1
+                {
+                    #if 1
                     errCnt=0;
-                    sleep_time_gpio_wakeup(sleep_time_err*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                 #else
                     esp_restart();//重启
                 #endif
@@ -608,14 +674,17 @@ static void http_camera_task(void *pvParameters)
                 if (errCnt>=3)
                 {
                     #if 1
-                        errCnt=0;
-
-                        sleep_time_gpio_wakeup(sleep_time_err*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                    errCnt=0;
+                    prepare_to_sleep();
+                    ESP_LOGE(TAG, "Camera init failed %d times, sleep for %llu seconds", errCnt, sleep_time_err);
+                    sleep_time_gpio_wakeup((uint64_t)sleep_time_err *1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                     #else
                         esp_restart();//重启
                     #endif
                 }
             }
+            vTaskDelay(pdMS_TO_TICKS(200));
+
             /*配置摄像垂直或水平镜像*/
             sensor_t *sensor = esp_camera_sensor_get();
             if (sensor->id.PID == 0x5640)
@@ -630,13 +699,13 @@ static void http_camera_task(void *pvParameters)
             }
 
             /*配置图像亮度参数*/
-            sensor->set_brightness(sensor, 1);       // 亮度(-2到2), 0为默认
-            // sensor->set_contrast(sensor, 0);         // 对比度(-2到2), 0为默认
-            // sensor->set_saturation(sensor, 0);       // 饱和度(-2到2), 0为默认
+            sensor->set_brightness(sensor, 2);       // 亮度(-2到2), 0为默认
+            sensor->set_contrast(sensor, 2);         // 对比度(-2到2), 0为默认
+            sensor->set_saturation(sensor, 2);       // 饱和度(-2到2), 0为默认
             sensor->set_gainceiling(sensor, 30);     // 增益上限(0-30)
             sensor->set_gain_ctrl(sensor, 1);         // 启用自动增益
             sensor->set_exposure_ctrl(sensor, 0);     // 启用自动曝光
-            sensor->set_aec_value(sensor, 200);       // 手动曝光值(0-1200), 越小越亮
+            sensor->set_aec_value(sensor, 180);       // 手动曝光值(0-1200), 越小越亮
             sensor->set_wb_mode(sensor, 1);           // 白平衡模式(0=自动)
             sensor->set_ae_level(sensor, 2);          // 曝光等级(-2到2), 0为默认
 
@@ -719,12 +788,13 @@ static void http_camera_task(void *pvParameters)
                 vTaskDelay(pdMS_TO_TICKS(10));
                 errCnt++;
                 ESP_LOGE(TAG, "Camera capture failed:%d",errCnt);
-                if (errCnt>=5)//采集了5次都出错了
+                if (errCnt>=3)//采集了3次都出错了
                 {
                     #if 1
-                        errCnt=0;
-
-                        sleep_time_gpio_wakeup(sleep_time_err*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                    errCnt=0;
+                    prepare_to_sleep();
+                    ESP_LOGE(TAG, "Camera capture failed %d times, sleep for %llu seconds", errCnt, sleep_time_err);
+                    sleep_time_gpio_wakeup((uint64_t)sleep_time_err *1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                     #else
                         esp_restart();//重启
                         break;
@@ -734,10 +804,10 @@ static void http_camera_task(void *pvParameters)
             else//获取成功
             {
                 okCnt++;
-                ESP_LOGE(TAG, "Camera capture okCnt:%d",okCnt);
-                if (okCnt<1)//设置采集第几张
+                ESP_LOGI(TAG, "Camera capture okCnt:%d",okCnt);
+                if (okCnt<3)//设置采集第几张
                 {
-                    vTaskDelay(pdMS_TO_TICKS(10));
+                    vTaskDelay(pdMS_TO_TICKS(100));
                     esp_camera_fb_return(fb);fb=NULL;
                 }
                 else
@@ -768,13 +838,15 @@ static void http_camera_task(void *pvParameters)
                     break;
                 }
                 else{
-                    ESP_LOGI(TAG, "time_stamp err");
+                    ESP_LOGE(TAG, "time_stamp err");
                     res = ESP_FAIL;
 
                     errCnt++;
                     if (errCnt>=5)
                     {
-                        sleep_time_gpio_wakeup(sleep_time_err*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                        prepare_to_sleep();
+                        ESP_LOGE(TAG, "Time sync failed %d times, sleep for %llu seconds", errCnt, sleep_time_err);
+                        sleep_time_gpio_wakeup((uint64_t)sleep_time_err *1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                     }
                 }
                 vTaskDelay(pdMS_TO_TICKS(1000));
@@ -795,13 +867,15 @@ static void http_camera_task(void *pvParameters)
                 }
                 else
                 {
-                    ESP_LOGI(TAG, "modem_vbat_value err");
+                    ESP_LOGE(TAG, "modem_vbat_value err");
                     res = ESP_FAIL;
 
                     errCnt++;
                     if (errCnt>=5)
                     {
-                        sleep_time_gpio_wakeup(sleep_time_err*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                        prepare_to_sleep();
+                        ESP_LOGE(TAG, "Battery voltage failed %d times, sleep for %llu seconds", errCnt, sleep_time_err);
+                        sleep_time_gpio_wakeup((uint64_t)sleep_time_err *1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                     }
                 }
                 vTaskDelay(pdMS_TO_TICKS(1000));
@@ -842,7 +916,7 @@ static void http_camera_task(void *pvParameters)
                     ESP_LOGI(TAG, "Opening file %s", sdcard_image_name);
                     FILE *f = fopen(sdcard_image_name, "w");
                     if (f == NULL) {
-                        ESP_LOGE(TAG, "Failed to open file for writing");
+                        continue;
                     }
                     else{
                         fwrite(fb->buf, fb->len, 1,f);
@@ -971,16 +1045,21 @@ static void http_camera_task(void *pvParameters)
                 
                 #if camera_power_down_enable
                     gpio_set_level(gpio_camera_power_pin, 1);//给SD卡和摄像头断电
+                    vTaskDelay(pdMS_TO_TICKS(100));  // 等待断电完成
                 #endif
 
+                // 休眠前清理资源
+                prepare_to_sleep();
 
                 if (errCnt>=3)//上传失败
                 {
-                    sleep_time_gpio_wakeup(sleep_time_err*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                    ESP_LOGI(TAG, "Upload failed %d times, sleep for %llu seconds", errCnt, sleep_time_err);
+                    sleep_time_gpio_wakeup((uint64_t)sleep_time_err *1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                 }
                 else//上传成功
                 {
-                    sleep_time_gpio_wakeup(sleep_time_ok*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                    ESP_LOGI(TAG, "Upload success, sleep for %llu seconds", sleep_time_ok);
+                    sleep_time_gpio_wakeup((uint64_t)sleep_time_ok * 1000 * 1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
                 }
             }
         }
@@ -1043,18 +1122,14 @@ static void sntp_task(void *pvParameters)
         if((timeinfo.tm_year+1900)>2025 && timeinfo.tm_year+1900<2030)//获取到网络时间
         {
             sntp_stop();
-            while(1)
-            {
-                /*获取网络时间*/
-                time_stamp = time(&time1);//返回的是时间戳
-                // gmtime_r(&time1, &timeinfo);//获取的是格林时间
-                localtime_r(&time1, &timeinfo);//获取本地时间
-                vTaskDelay(100 / portTICK_PERIOD_MS);
-            }
+            ESP_LOGI(TAG, "SNTP time synced, task will exit");  
+            TaskHandle_sntp_task = NULL; 
+            vTaskDelete(NULL);
         }
         else//上面的时间同步超时了
         {
             sntp_stop();
+            // TaskHandle_sntp_task = NULL;
             vTaskDelay(1000 / portTICK_PERIOD_MS);
         }
     }
@@ -1084,6 +1159,7 @@ static void esp_event_handler_4g(void *arg, esp_event_base_t event_base,int32_t 
         else if (event_id == MODEM_EVENT_DTE_CONN)//USB connected
         {
             ESP_LOGI(TAG, "on_modem_event MODEM_EVENT_DTE_CONN......................44444444444444");
+            modem_vbat_value=0;
         }
         else if (event_id == MODEM_EVENT_DTE_RESTART)//Hardware restart
         {
@@ -1105,8 +1181,9 @@ static void esp_event_handler_4g(void *arg, esp_event_base_t event_base,int32_t 
             if (modem_timeout_cnt>=3)
             {
                 modem_timeout_cnt=0;
-
-                sleep_time_gpio_wakeup(sleep_time_err*1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
+                prepare_to_sleep();
+                ESP_LOGI(TAG, "4G modem timeout, sleep for %llu seconds", sleep_time_err);
+                sleep_time_gpio_wakeup((uint64_t)sleep_time_err *1000*1000, sleep_gpio_pin, sleep_gpio_wakeup_type);
             }
         }
         else if (event_id == MODEM_EVENT_WIFI_STA_CONN)
@@ -1203,24 +1280,30 @@ static void printf_sha256 (const uint8_t *image_hash, const char *label)
 /*获取保存的参数*/
 void nvs_init(void)
 {
-    int32_t int32_value=0;
+    
     esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(err);
 
     /*打开*/     //操作的表格名字 //以读写模式打开
     err = nvs_open("storage", NVS_READWRITE, &my_nvs_handle);
-
-    err = nvs_get_i32(my_nvs_handle, "sleep_time_ok", &int32_value);//休眠时间
-    if (err==ESP_OK && int32_value>0)
+    if (err == ESP_OK)
     {
-        sleep_time_ok = int32_value;
-        ESP_LOGI(TAG, "sleep_time_ok=%lld",sleep_time_ok);
-    }
-
-    err = nvs_get_i32(my_nvs_handle, "sleep_time_err", &int32_value);//执行错误休眠时间
-    if (err==ESP_OK && int32_value>0)
-    {
-        sleep_time_err = int32_value;
-        ESP_LOGI(TAG, "sleep_time_err=%lld",sleep_time_err);
+        int32_t int32_value=0;
+        err = nvs_get_i32(my_nvs_handle, "sleep_time_ok", &int32_value);//休眠时间(秒)
+        if (err==ESP_OK && int32_value>0)
+        {
+            sleep_time_ok = int32_value;
+        }
+        int32_t int32_value_err=0;
+        err = nvs_get_i32(my_nvs_handle, "sleep_time_err", &int32_value_err);//执行错误休眠时间(秒)
+        if (err==ESP_OK && int32_value_err>0)
+        {
+            sleep_time_err = int32_value_err;
+        }
     }
     nvs_close(my_nvs_handle);
 }
@@ -1272,34 +1355,34 @@ void demo_test(void)
     ESP_LOGI(TAG, "running firmware version: %s", version);
     #endif
 
-    wifi_init();//WiFi初始化
-    errCnt=0;okCnt=0;
-    while (1)
-    {
-        if (wifi_struct.sta_state==2)//连接上路由器
-        {
-            ESP_LOGI(TAG, "connect wifi success");
-            //连接路由器分配的IP地址
-            ESP_LOGI(TAG, "got ip:%d.%d.%d.%d",
-            (((wifi_struct.event->ip_info.ip.addr)>>24)&0xff),
-            (((wifi_struct.event->ip_info.ip.addr)>>16)&0xff),
-            (((wifi_struct.event->ip_info.ip.addr)>>8)&0xff),
-            (((wifi_struct.event->ip_info.ip.addr)>>0)&0xff)
-            );
-            break;
-        }
-        else
-        {
-            errCnt++;
-            if (errCnt>=100)//超过10S还没连接上路由器
-            {
-                errCnt=0;
-                ESP_LOGE(TAG, "connect wifi failed");
-                break;
-            }
-        }
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
+    // wifi_init();//WiFi初始化
+    // errCnt=0;okCnt=0;
+    // while (1)
+    // {
+    //     if (wifi_struct.sta_state==2)//连接上路由器
+    //     {
+    //         ESP_LOGI(TAG, "connect wifi success");
+    //         //连接路由器分配的IP地址
+    //         ESP_LOGI(TAG, "got ip:%d.%d.%d.%d",
+    //         (((wifi_struct.event->ip_info.ip.addr)>>24)&0xff),
+    //         (((wifi_struct.event->ip_info.ip.addr)>>16)&0xff),
+    //         (((wifi_struct.event->ip_info.ip.addr)>>8)&0xff),
+    //         (((wifi_struct.event->ip_info.ip.addr)>>0)&0xff)
+    //         );
+    //         break;
+    //     }
+    //     else
+    //     {
+    //         errCnt++;
+    //         if (errCnt>=100)//超过10S还没连接上路由器
+    //         {
+    //             errCnt=0;
+    //             ESP_LOGE(TAG, "connect wifi failed");
+    //             break;
+    //         }
+    //     }
+    //     vTaskDelay(pdMS_TO_TICKS(100));
+    // }
 
     if (wifi_struct.sta_state!=2)//没连接上路由器
     {
@@ -1320,10 +1403,10 @@ void demo_test(void)
     queue_data_init(configMAX_PRIORITIES-1, 1024*8);
     
     //sntp
-    xTaskCreate(&sntp_task, "sntp_task", 1024*7, NULL, 11, NULL);
+    xTaskCreate(&sntp_task, "sntp_task", 1024*7, NULL, 11, &TaskHandle_sntp_task);
 
     //配置和4G通信的串口,通过AT指令获取一些信息
-    xTaskCreate(&uart_init_4g_task, "uart_init_4g_task", 1024*7, NULL, 12, NULL);
+    xTaskCreate(&uart_init_4g_task, "uart_init_4g_task", 1024*7, NULL, 9, &TaskHandle_uart_init_4g_task);
 
     //摄像头采集图片,并发送到服务器
     xTaskCreate(&http_camera_task, "http_test_task", 1024*16, NULL, 10, &TaskHandle_http_camera_task);
