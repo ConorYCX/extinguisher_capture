@@ -1,0 +1,20 @@
+[Unit]
+Description=Firecode pressure gauge recognition worker
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_GROUP@
+WorkingDirectory=@WORKER_ROOT@
+EnvironmentFile=-/etc/default/firecode-worker
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@WORKER_ROOT@/.venv/bin/python @WORKER_ROOT@/php/detect.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

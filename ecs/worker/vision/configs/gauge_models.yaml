@@ -1,0 +1,87 @@
+model_version: stream-gauge-needle-v1.0.1
+
+yolo:
+  weights: ../models/best.pt
+  confidence: 0.60
+  class_id: 0
+  imgsz: 640
+
+# Every rule runs. The detected ROI substrate's family goes first; order within
+# each family follows this list. Unknown always prefers the configured family
+# (white by default), regardless of weak color evidence.
+# Add any number of rules with family: blue, white, or another descriptive name.
+color_rules:
+  - name: gauge_thresholds_blue
+    file: gauge_thresholds_blue.json
+    family: blue
+  - name: gauge_threasholds_white
+    file: gauge_threasholds_white.json
+    family: white
+
+# Binary substrate masks; distinct from the green segmentation thresholds.
+dial_background:
+  core_inner_fraction: 0.50
+  core_outer_fraction: 0.80
+  minimum_fraction: 0.18
+  minimum_lead: 0.08
+  # Same brightness semantics as the independent HSV tuner: V*1.25, clip 255.
+  # This branch does not change the image supplied to green rules / YOLO.
+  preprocess: {saturation_percent: 100, value_percent: 125, clahe: false}
+  angular_bins: 36
+  minimum_bin_fraction: 0.20
+  minimum_angular_coverage: 0.50
+  minimum_angular_lead: 0.08
+  # Ordering only; unknown stays unknown and every HSV rule still runs.
+  unknown_preferred_family: white
+  blue: {h_min: 34, h_max: 122, s_min: 20, s_max: 255, v_min: 85, v_max: 255}
+  white: {h_min: 0, h_max: 179, s_min: 0, s_max: 54, v_min: 114, v_max: 255}
+
+dial_prior:
+  # Normalized prior inside the YOLO box; it is not a detected circle.
+  center_x: 0.50
+  center_y: 0.50
+  base_radius_fraction: 0.46
+  ring_inner_fraction: 0.48
+  ring_outer_fraction: 0.94
+
+green_arc:
+  smooth_width: 7
+  minimum_profile: 0.08
+  peak_ratio: 0.35
+  minimum_arc_degrees: 8
+  maximum_arc_degrees: 140
+  bridge_gap_degrees: 4
+  # Direct mean fraction of green pixels in angular sampling cells.
+  # Sparse text/reflection candidates in the pilot fail this check.
+  minimum_mean_coverage: 0.23
+  minimum_pixels: 80
+  ambiguity_ratio: 0.85
+  # At most two dominant pieces (a needle can split the band).
+  minimum_connected_fraction: 0.80
+  # A radial strip must exist across at least 65% of the candidate's angles.
+  # Strip width is a fraction of the sampling annulus, not the full radius.
+  minimum_radial_support: 0.65
+  minimum_radial_run_fraction: 0.16
+
+decision:
+  boundary_review_degrees: 4
+
+needle:
+  # Trained and accepted on full images. Edges are still fitted only inside
+  # the selected gauge ROI and the mapped needle box.
+  input_scope: full_image
+  models:
+    - name: needle_best
+      weights: ../models/needle_best.pt
+  fit:
+    confidence: 0.70
+    class_id: 0
+    imgsz: 960
+    canny_low: 40
+    canny_high: 120
+    minimum_edge_points: 12
+    minimum_span_fraction: 0.38
+    minimum_inlier_ratio: 0.15
+    max_center_distance_fraction: 0.28
+    max_radial_deviation_degrees: 40.0
+    max_fitted_radial_deviation_degrees: 20.0

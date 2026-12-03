@@ -1,0 +1,25 @@
+{
+  "model_version": "stream-gauge-needle-v1.0.1",
+  "evaluation_workflow_version": "stream-gauge-needle-v1.0.0",
+  "class_names": {
+    "0": "needle"
+  },
+  "architecture": "YOLO26n",
+  "selected_training_run": "needle26n_v1_960",
+  "selected_checkpoint": "last.pt",
+  "sha256": "9e2657795f5dd601aaccd880e4bef5b313159628ddb71b12b3c8ee83a5508f61",
+  "confidence_threshold": 0.7,
+  "imgsz": 960,
+  "input_scope": "full_image",
+  "gauge_confidence": 0.6,
+  "gauge_imgsz": 640,
+  "evaluation": {
+    "images": 296,
+    "correct_images": 256,
+    "correct_rate": 0.8648648648648649,
+    "iou_threshold": 0.5,
+    "includes_training_images": true
+  },
+  "tested_ultralytics": "8.4.194",
+  "tested_torch": "2.9.1+cu128"
+}

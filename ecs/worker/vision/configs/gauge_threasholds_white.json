@@ -1,0 +1,44 @@
+{
+  "format": "standalone-hsv-tuner-v1",
+  "preprocess": {
+    "saturation_percent": 100,
+    "value_percent": 100,
+    "clahe": false,
+    "morph_radius": 0
+  },
+  "colors": {
+    "red": {
+      "h_min": 0,
+      "h_max": 18,
+      "h2_enabled": true,
+      "h2_min": 179,
+      "h2_max": 179,
+      "s_min": 102,
+      "s_max": 152,
+      "v_min": 126,
+      "v_max": 216
+    },
+    "yellow": {
+      "h_min": 22,
+      "h_max": 50,
+      "h2_enabled": false,
+      "h2_min": 169,
+      "h2_max": 179,
+      "s_min": 50,
+      "s_max": 126,
+      "v_min": 98,
+      "v_max": 200
+    },
+    "green": {
+      "h_min": 38,
+      "h_max": 82,
+      "h2_enabled": false,
+      "h2_min": 169,
+      "h2_max": 179,
+      "s_min": 50,
+      "s_max": 105,
+      "v_min": 70,
+      "v_max": 168
+    }
+  }
+}

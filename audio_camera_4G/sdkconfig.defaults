@@ -1,0 +1,9 @@
+# USB modem dial-up requires the lwIP PPP implementation.
+CONFIG_LWIP_PPP_SUPPORT=y
+CONFIG_ESP32S3_SPIRAM_SUPPORT=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_40M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# Conservative Flash clock after runtime read failures at 80/40 MHz.
+CONFIG_ESPTOOLPY_FLASHFREQ_20M=y
