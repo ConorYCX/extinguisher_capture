@@ -1,16 +1,6 @@
 # ECS发布与部署
 
-识别模型版本为 `gauge-route1-v3.0.0`，本次服务器修正包版本为 `gauge-route1-v3.0.1`，默认第一路线、CPU。包含9个PHP、Worker、vision、统一weight目录、systemd和安装脚本。训练集和本地测试工具不上传。
-
-## 本地打包
-
-在项目根目录PowerShell执行：
-
-```powershell
-& '.\检测\new_train\ecs\build_release.ps1'
-```
-
-生成 `检测/new_train/releases/firecode-ecs-gauge-route1-v3.0.1.tar.gz`及 `.sha256`。宝塔将这两个文件上传服务器 `/root`。也可将本目录完整上传临时目录，运行下面的安装脚本。
+识别模型版本为 `gauge-route1-v3.0.0`，本次服务器修正包版本为 `gauge-route1-v3.0.1`。
 
 ## 宝塔终端／SSH安装
 
@@ -36,7 +26,7 @@ journalctl -u firecode-worker -n 100 --no-pager
 
 压缩包顶层直接是web、worker、scripts等目录。安装脚本自动备份原PHP、vision、weight、Worker脚本、服务配置和SQLite快照到 `/root/firecode-backup.XXXXXX`，随后复制9个PHP、替换Worker代码和权重、迁移数据库、安装依赖、启动服务。安装日志会打印实际备份路径。
 
-如本轮仅在宝塔上传了文件，也应运行包内 `scripts/install.sh`；不能只替换vision，因为现在还需要同级weight、新Worker脚本和PHP控制接口。
+如本轮仅在宝塔上传了文件，也应运行包内 `scripts/install.sh`。
 
 ## 配置与核验
 
@@ -78,8 +68,4 @@ Nginx设置 `client_max_body_size 16m;`，PHP `post_max_size`至少16M，启用P
 
 ## 设备改址与回退
 
-设备改址需要同时升级 `firecode/audio_camera` 固件，新代码已编译，尚需实机验证。填写待发配置后服务器保存，原ID上传时下发，设备NVS保存并回执后弹窗自动清除。发送前可删除取消；已下发无法撤回。地址当前支持HTTP80，与原生4G传输一致。详见 `DEVICE_CONFIG.md`。
-
-回退前停止服务，按安装日志的备份路径恢复原vision、weight、php/detect.py、web文件及服务配置，必要时恢复相容Python依赖，再启动服务。数据库已增列可保留，避免用旧快照覆盖后续上传。新增加而旧版本不存在的PHP应随回退移出站点。
-
-本轮修改前的本地备份位于 `../backups/ecs_before_controls_20261208_135118.zip`。识别实现详见 `WORKFLOW.md`。
+设备改址需要同时升级 `firecode/audio_camera` 固件。填写待发配置后服务器保存，原ID上传时下发，设备NVS保存并回执后弹窗自动清除。发送前可删除取消；已下发无法撤回。地址当前支持HTTP80，与原生4G传输一致。详见 `DEVICE_CONFIG.md`。
