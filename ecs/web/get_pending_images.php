@@ -2,6 +2,8 @@
 /* Worker 领取接口：使用短事务和租约令牌保证一张图片同一时刻只被一个 Worker 处理。 */
 header('Content-Type: application/json; charset=utf-8');
 
+require_once __DIR__ . '/control_store.php';
+
 $db_file = __DIR__ . '/database/audio_camera.db';
 $limit = max(1, min((int)($_GET['limit'] ?? 1), 100));
 $client_id = isset($_GET['client_id']) ? trim((string)$_GET['client_id']) : '';
@@ -10,11 +12,16 @@ $ttl_modifier = '-' . $lease_ttl . ' seconds';
 $transaction_started = false;
 
 try {
-    $conn = new PDO('sqlite:' . $db_file);
+    $conn = control_db();
     $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $conn->exec('PRAGMA busy_timeout = 5000');
     $conn->exec('BEGIN IMMEDIATE');
     $transaction_started = true;
+    if (!control_state($conn)['enabled']) {
+        control_heartbeat($conn,'paused');$conn->exec('COMMIT');$transaction_started=false;
+        echo json_encode(['code'=>'OK','data'=>[],'count'=>0,'detection_enabled'=>false]);exit;
+    }
+    control_heartbeat($conn,'running');
 
     // 已超时的租约可重新领取，避免 Worker 意外退出导致任务永久卡住。
     $where = "(status = 0 OR (status = 1 AND leased_at < datetime('now', :ttl)))";
@@ -69,6 +76,7 @@ try {
         'data' => $images,
         'count' => count($images),
         'lease_ttl_seconds' => $lease_ttl,
+        'detection_enabled' => true,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 } catch (Throwable $e) {
     if ($transaction_started && isset($conn)) {

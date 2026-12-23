@@ -1,6 +1,7 @@
 <?php
 /* 管理页面及其 AJAX 操作：查询队列、执行人工确认，并安全清理无引用图片。 */
 require_once __DIR__ . '/recognition_details.php';
+require_once __DIR__ . '/control_store.php';
 function db_paths(string $base): array
 {
     return [
@@ -208,8 +209,34 @@ function delete_records(string $view, array $ids, array $paths): void
 }
 
 $paths = db_paths(__DIR__);
+if (($_GET['action'] ?? '') === 'control_status') {
+    try { $control=control_db();json_response('OK','状态已更新',['detection'=>control_state($control),'commands'=>device_commands($control)]); }
+    catch(Throwable $e) {json_response('ERROR','控制状态读取失败',[],500);}
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
+    if (in_array($action,['detection_start','detection_stop','device_config_save','device_config_delete'],true)) {
+        try {
+            $control=control_db();
+            if ($action==='detection_start' || $action==='detection_stop') {
+                $q=$control->prepare('UPDATE detection_control SET enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=1');$q->execute([$action==='detection_start'?1:0]);
+                json_response('OK',$action==='detection_start'?'已开始检测':'已停止领取新任务，当前图片完成后暂停',['detection'=>control_state($control)]);
+            }
+            if ($action==='device_config_save') {
+                $saved=save_device_command($control,trim((string)($_POST['old_client_id'] ?? '')),trim((string)($_POST['new_client_id'] ?? '')),trim((string)($_POST['server_url'] ?? '')));
+                json_response('OK','已确认，等待设备下次通信',['command'=>$saved,'commands'=>device_commands($control)]);
+            }
+            $cancelled_state=cancel_device_command($control,(string)($_POST['command_id'] ?? ''));
+            $message=$cancelled_state==='offered'
+                ? '已取消，服务器后续不会再下发或重发；若设备此前已收到并保存，服务器无法远程撤回设备上的配置'
+                : '已删除，设备后续上传不会再收到该指令';
+            json_response('OK',$message,['commands'=>device_commands($control),'cancelled_status'=>$cancelled_state]);
+        } catch(InvalidArgumentException $e) {json_response('ERROR',$e->getMessage(),[],400);}
+          catch(DomainException $e) {json_response('ERROR',$e->getMessage(),[],409);}
+          catch(Throwable $e) {error_log('控制操作失败: '.$e->getMessage());json_response('ERROR','控制操作失败',[],500);}
+    }
+
     if ($action === 'review') {
         $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
         if ($id === false || $id <= 0) {
@@ -322,6 +349,12 @@ $pages = max(1, (int)ceil($total / $limit));
 <body>
 <main class="shell">
 <div class="top"><h1>灭火器压力检测管理</h1><span class="muted">对照原图、标注结果和原因进行复核</span></div>
+<div class="toolbar" aria-label="检测控制">
+<button type="button" class="btn good" id="detection-start" onclick="setDetection(true)">开始检测</button>
+<button type="button" class="btn warn" id="detection-stop" onclick="setDetection(false)">停止检测</button>
+<span id="detection-status" class="muted">正在读取检测状态…</span>
+<button type="button" class="btn" onclick="openDeviceConfig()">修改设备地址</button>
+</div>
 <nav class="tabs">
 <?php foreach (['pending' => '待检测', 'review' => '待复核', 'normal' => '正常', 'abnormal' => '异常'] as $key => $label): ?>
 <button class="tab <?= $view === $key ? 'active' : '' ?>" onclick="switchView('<?= $key ?>')"><?= $label ?> (<?= count_view($key, $paths) ?>)</button>
@@ -346,8 +379,16 @@ $pages = max(1, (int)ceil($total / $limit));
 <td class="result"><?php $classification = $row['classification'] ?? $view; ?>
 <div class="result-line"><strong><?= h(classification_text($classification)) ?></strong></div>
 <?php if (in_array($classification, ['normal', 'abnormal', 'review'], true)): ?>
-<div class="result-line" title="表盘与有效指针的 YOLO 检测分数取较小值，不代表分类正确率">置信度 <?= ($row['confidence'] ?? null) !== null ? h(number_format((float)$row['confidence'], 3)) : '—' ?></div>
+<div class="result-line" title="绿区与有效指针的 YOLO 检测分数取较小值，不代表分类正确率">置信度 <?= ($row['confidence'] ?? null) !== null ? h(number_format((float)$row['confidence'], 3)) : '—' ?></div>
+<?php $ribbon_version = str_starts_with((string)($row['model_version'] ?? ''), 'color-zone-ribbon-');
+$ribbon_details = json_decode((string)($row['measurement_details_json'] ?? '{}'), true) ?: []; ?>
+<?php if (str_starts_with((string)($row['model_version'] ?? ''), 'gauge-route')): ?>
+<div class="result-line" title="针轴为0至180度无向轴；使用有限针段与YOLO绿框判定，无表盘中心角。">针轴 <?= ($row['needle_angle'] ?? null) !== null ? h(number_format((float)$row['needle_angle'], 1)) . '°' : '未识别' ?>，绿框 <?= !empty($ribbon_details['green_valid']) ? '已检测' : '未识别' ?></div>
+<?php elseif ($ribbon_version): ?>
+<div class="result-line" title="针轴为图像中0至180度的无向直线角；判定使用有限针段与绿带交会，不使用表盘中心角。">针轴 <?= ($row['needle_angle'] ?? null) !== null ? h(number_format((float)$row['needle_angle'], 1)) . '°' : '未识别' ?>，绿带 <?= !empty($ribbon_details['green_valid']) ? '已拟合' : '未识别' ?></div>
+<?php else: ?>
 <div class="result-line">指针 <?= ($row['needle_angle'] ?? null) !== null ? h(number_format((float)$row['needle_angle'], 1)) . '°' : '未识别' ?>，绿区 <?= h($row['green_interval'] ?? '[]（未识别）') ?></div>
+<?php endif; ?>
 <?php if (in_array($classification, ['abnormal', 'review'], true)): ?><div class="result-line" title="<?= h(result_reason_text($row)) ?>">原因：<?= h(brief_result_reason($row)) ?></div><?php endif; ?>
 <?php endif; ?></td>
 <td><div class="actions"><?php if ($view === 'review'): ?><button class="btn good" onclick="review(<?= (int)$row['id'] ?>,'normal')">确认正常</button><button class="btn warn" onclick="review(<?= (int)$row['id'] ?>,'abnormal')">确认异常</button><?php endif; ?><button class="btn danger" onclick="removeRows([<?= (int)$row['id'] ?>])">删除</button></div></td></tr>
@@ -357,6 +398,20 @@ $pages = max(1, (int)ceil($total / $limit));
 <?php endif; ?>
 </section>
 </main>
+<dialog id="device-config-dialog" style="width:min(820px,94vw);border:1px solid #bbc5ce;border-radius:8px;padding:20px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:19px">修改设备地址</h2><button type="button" class="btn" onclick="document.getElementById('device-config-dialog').close()">关闭</button></div>
+<p class="muted">确认后保存到服务器，等待原client_id下次上传时下发；设备保存新配置并回执后自动清除。删除会停止服务器后续下发和重发。若界面显示“已下发”，设备可能已经收到并保存，服务器无法远程撤回设备上的配置。</p>
+<form id="device-config-form" onsubmit="event.preventDefault();saveDeviceConfig()">
+<label style="display:block;margin:12px 0">原来的 client_id <input id="config-old" name="old_client_id" required maxlength="64" pattern="[A-Za-z0-9_-]+" style="width:100%;padding:8px"></label>
+<label style="display:block;margin:12px 0">新的 client_id <input id="config-new" name="new_client_id" required maxlength="64" pattern="[A-Za-z0-9_-]+" style="width:100%;padding:8px"></label>
+<label style="display:block;margin:12px 0">新的服务器地址 <input id="config-url" name="server_url" required maxlength="180" placeholder="http://118.31.169.196/audio_camera2.php" style="width:100%;padding:8px"></label>
+<p class="muted">支持HTTP域名或IPv4地址、80端口；只填服务器地址时自动补 /audio_camera2.php。旧固件需先升级才支持改址。</p>
+<button type="submit" class="btn good" id="config-confirm">确认</button>
+<button type="button" class="btn danger" id="config-delete" onclick="deleteDeviceConfig()">删除当前指令／清空</button>
+<span id="config-message" role="status"></span>
+</form>
+<h3 style="font-size:16px">已确认、尚未完成下发的指令</h3><div id="config-list"></div>
+</dialog>
 <div id="modal" class="modal" onclick="this.classList.remove('show')"><img id="large" alt="压力表大图"></div><div id="toast" class="toast"></div>
 <script>
 const currentView=<?= json_encode($view) ?>;
@@ -369,6 +424,22 @@ async function post(data){const body=new FormData();Object.entries(data).forEach
 async function review(id,classification){try{const payload=await post({action:'review',id:String(id),classification});notice(payload.message);setTimeout(()=>location.reload(),700)}catch(error){notice(error.message,true)}}
 function deleteSelected(){const ids=selected();if(!ids.length){notice('请先选择记录',true);return}removeRows(ids)}
 async function removeRows(ids){if(!confirm('确定删除记录，并清理不再被引用的图片吗？'))return;try{const payload=await post({action:'delete',db_type:currentView,ids});notice(payload.message);setTimeout(()=>location.reload(),700)}catch(error){notice(error.message,true)}}
+
+let savedCommands=[],selectedCommandId=null,formDirty=false,loadingConfig=false;
+const configDialog=document.getElementById('device-config-dialog');
+function draftKey(){return 'firecode-device-config-draft:'+location.pathname}
+function formValues(){return {old_client_id:document.getElementById('config-old').value,new_client_id:document.getElementById('config-new').value,server_url:document.getElementById('config-url').value}}
+function clearConfigForm(){loadingConfig=true;document.getElementById('device-config-form').reset();selectedCommandId=null;formDirty=false;localStorage.removeItem(draftKey());loadingConfig=false;document.getElementById('config-confirm').disabled=false;document.getElementById('config-delete').disabled=false}
+function loadCommand(command){loadingConfig=true;selectedCommandId=command.command_id;document.getElementById('config-old').value=command.old_client_id;document.getElementById('config-new').value=command.new_client_id;document.getElementById('config-url').value=command.server_url;formDirty=false;loadingConfig=false;localStorage.removeItem(draftKey());document.getElementById('config-confirm').disabled=command.status==='offered';document.getElementById('config-delete').disabled=false;document.getElementById('config-message').textContent=command.status==='offered'?'已下发，等待设备确认；仍可取消后续重发':'已确认，等待原设备下次上传'}
+function renderCommands(){const list=document.getElementById('config-list');list.replaceChildren();if(!savedCommands.length){list.textContent='没有待发指令';return}for(const command of savedCommands){const row=document.createElement('div');row.style.cssText='border-top:1px solid #ddd;padding:10px 0;overflow-wrap:anywhere';const text=document.createElement('div');text.textContent=command.old_client_id+' → '+command.new_client_id+' | '+command.server_url+' | '+(command.status==='offered'?'已下发，等待设备确认':'等待发送');row.append(text);const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='查看';edit.onclick=()=>loadCommand(command);row.append(edit);const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent=command.status==='offered'?'取消重发':'删除';remove.disabled=false;remove.onclick=()=>deleteDeviceConfig(command.command_id);row.append(remove);list.append(row)}}
+async function refreshControl(){try{const url=new URL(location.href);url.searchParams.set('action','control_status');const response=await fetch(url,{cache:'no-store'});const payload=await response.json();if(!response.ok||payload.code!=='OK')throw new Error(payload.message||'状态读取失败');const state=payload.data.detection;document.getElementById('detection-status').textContent=(state.enabled?'检测已开启':'检测已暂停')+(state.worker_online?'｜Worker在线':'｜Worker暂无心跳');document.getElementById('detection-start').disabled=!!state.enabled;document.getElementById('detection-stop').disabled=!state.enabled;savedCommands=payload.data.commands;if(selectedCommandId){const command=savedCommands.find(c=>c.command_id===selectedCommandId);if(!command){if(formDirty){selectedCommandId=null;document.getElementById('config-confirm').disabled=false;document.getElementById('config-delete').disabled=false;document.getElementById('config-message').textContent='原指令已完成，当前未确认草稿已保留'}else{clearConfigForm();document.getElementById('config-message').textContent='指令已完成发送确认或已删除，记录已清除'}}else if(command.status==='offered'||!formDirty){loadCommand(command)}}renderCommands();return true}catch(error){document.getElementById('detection-status').textContent=error.message;return false}}
+async function setDetection(enabled){try{const payload=await post({action:enabled?'detection_start':'detection_stop'});notice(payload.message);await refreshControl()}catch(error){notice(error.message,true)}}
+async function openDeviceConfig(){configDialog.showModal();await refreshControl();if(selectedCommandId){const selected=savedCommands.find(c=>c.command_id===selectedCommandId);if(selected&&!formDirty)loadCommand(selected);return}try{const draft=JSON.parse(localStorage.getItem(draftKey())||'null');if(draft){for(const [key,id] of [['old_client_id','config-old'],['new_client_id','config-new'],['server_url','config-url']])document.getElementById(id).value=draft[key]||'';formDirty=true;return}}catch(error){}if(savedCommands.length)loadCommand(savedCommands[0])}
+async function saveDeviceConfig(){if(!document.getElementById('device-config-form').reportValidity())return;try{const payload=await post({action:'device_config_save',...formValues()});savedCommands=payload.data.commands;loadCommand(payload.data.command);document.getElementById('config-message').textContent='已确认';renderCommands();notice('已确认')}catch(error){document.getElementById('config-message').textContent=error.message;notice(error.message,true)}}
+async function deleteDeviceConfig(commandId=null){const id=commandId||selectedCommandId;const command=savedCommands.find(item=>item.command_id===id);if(id&&command?.status==='offered'&&!confirm('这条指令已被服务器发送过。取消后服务器不会再下发或重发；若设备此前已经收到并保存，服务器无法远程撤回设备上的配置。仍要取消吗？'))return;try{if(id){const payload=await post({action:'device_config_delete',command_id:id});savedCommands=payload.data.commands}if(!id||id===selectedCommandId)clearConfigForm();renderCommands();const message=id?'指令已取消；后续上传不会再下发':'已清空待发信息';document.getElementById('config-message').textContent=message;notice(message)}catch(error){notice(error.message,true)}}
+for(const id of ['config-old','config-new','config-url'])document.getElementById(id).addEventListener('input',()=>{if(loadingConfig)return;formDirty=true;localStorage.setItem(draftKey(),JSON.stringify(formValues()))});
+refreshControl();setInterval(refreshControl,5000);
+
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.getElementById('modal').classList.remove('show')});
 </script>
 </body></html>

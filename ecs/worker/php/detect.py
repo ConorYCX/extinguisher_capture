@@ -50,7 +50,7 @@ def review_result(reason: str) -> dict[str, Any]:
         "reason_text": "识别程序出错，需要人工复核。",
         "reasons": [reason],
         "measurement_details": {"readability_definition": "binary_auto_readable_v1",
-            "confidence_definition": "minimum_gauge_and_valid_needle_yolo_scores_not_classification_probability"},
+            "confidence_definition": "minimum_green_and_valid_needle_yolo_scores_not_classification_probability"},
         "dial_background": {},
         "annotation_jpeg_base64": None,
     }
@@ -180,20 +180,46 @@ def submit_batch(session: requests.Session, results: list[dict[str, Any]]) -> di
     }}
 
 
+def detection_enabled(session: requests.Session) -> bool:
+    response=session.get(f'{SERVER}/worker_control.php',timeout=(5,10))
+    response.raise_for_status()
+    payload=response.json()
+    if payload.get('code')!='OK' or type(payload.get('data',{}).get('enabled')) is not bool:
+        raise RuntimeError('invalid detection control response')
+    return payload['data']['enabled']
+
+
+def interruptible_delay(session: requests.Session, seconds: float) -> None:
+    deadline=time.monotonic()+max(0,seconds)
+    while not check_stop_flag() and time.monotonic()<deadline:
+        time.sleep(min(2,max(0,deadline-time.monotonic())))
+
+
 def run() -> None:
     """持续执行“领取、识别、提交”的异步处理循环。"""
     clear_stop_flag()
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 检测程序已启动，服务端={SERVER}")
     with requests.Session() as session:
+        session.trust_env = False
+        if os.environ.get("FIRECODE_SERVER_HOST"):
+            session.headers["Host"] = os.environ["FIRECODE_SERVER_HOST"]
         while not check_stop_flag():
             try:
+                if not detection_enabled(session):
+                    interruptible_delay(session,2)
+                    continue
                 images = fetch_batch(session)
                 if not images:
-                    time.sleep(SLEEP_IDLE)
+                    interruptible_delay(session,min(SLEEP_IDLE,5))
                     continue
                 results: list[dict[str, Any]] = []
-                for image in images:
-                    if check_stop_flag():
+                for image_index,image in enumerate(images):
+                    if check_stop_flag() or not detection_enabled(session):
+                        unused=[{'id':int(item['id']),'lease_token':item['lease_token']} for item in images[image_index:] if item.get('id') and item.get('lease_token')]
+                        if unused:
+                            released=session.post(f'{SERVER}/worker_control.php',json={'action':'release','leases':unused},timeout=(5,10))
+                            released.raise_for_status()
+                            if released.json().get('code')!='OK':raise RuntimeError('Could not release paused leases')
                         break
                     image_id = image.get("id")
                     lease_token = image.get("lease_token")
@@ -214,7 +240,7 @@ def run() -> None:
                 print(f"主循环异常: {exc}")
                 traceback.print_exc()
             if not check_stop_flag():
-                time.sleep(SLEEP_BUSY)
+                interruptible_delay(session,SLEEP_BUSY)
     clear_stop_flag()
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 检测程序已正常退出")
 

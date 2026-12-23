@@ -152,6 +152,8 @@ function migrate_classified(string $path): array
 }
 
 try {
+    require_once __DIR__ . '/control_store.php';
+    control_db();
     $changes = [
         'main' => migrate_main($database_dir . '/audio_camera.db'),
         'normal' => migrate_classified($database_dir . '/audio_camera_normal.db'),

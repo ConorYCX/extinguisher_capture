@@ -1,0 +1,34 @@
+model_version: gauge-route1-v3.0.0
+# ECS defaults to route1. The local page can explicitly choose route2.
+detection_mode: route1
+device: cpu
+detector:
+  weights: ../../weight/color_zone.pt
+  imgsz: 960
+  confidence: 0.45
+  ambiguity_ratio: 0.90
+needle:
+  confidence: 0.50
+  full_weights: ../../weight/needle_full.pt
+  crop_weights: ../../weight/needle_crop.pt
+  full_imgsz: 960
+  crop_imgsz: 640
+  duplicate_box_containment: 0.65
+  ambiguity_confidence_ratio: 0.85
+  ambiguity_axis_degrees: 12
+  ambiguity_position_fraction: 0.20
+  association_green_diagonal: 1.80
+  fit:
+    prefer_bright_ridge: true
+    canny_low: 40
+    canny_high: 120
+    ransac_trials: 160
+    minimum_edge_points: 8
+    minimum_span_fraction: 0.25
+    minimum_inlier_ratio: 0.08
+    minimum_linearity: 2
+decision:
+  extension_fraction: 0.20
+  boundary_fraction: 0.06
+  minimum_boundary_pixels: 4
+  minimum_intersection_pixels: 4

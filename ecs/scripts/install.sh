@@ -14,7 +14,7 @@ if [[ -x /www/server/php/82/bin/php ]]; then
 else
     PHP_BIN="${PHP_BIN:-php}"
 fi
-WEB_FILES=(audio_camera2.php get_pending_images.php recognition_details.php classify_batch.php migrate_db.php view_data2.php)
+WEB_FILES=(audio_camera2.php get_pending_images.php recognition_details.php classify_batch.php migrate_db.php view_data2.php control_store.php worker_control.php device_config_ack.php)
 BACKUP_ROOT=""
 trap 'echo "安装中断。若服务已停止，请修复后重试；备份目录：${BACKUP_ROOT:-尚未创建}" >&2' ERR
 
@@ -71,6 +71,9 @@ fi
 
 if [[ -d "$WORKER_ROOT/vision" ]]; then mv "$WORKER_ROOT/vision" "$BACKUP_ROOT/vision"; fi
 cp -a "$PACKAGE_ROOT/worker/vision" "$WORKER_ROOT/vision"
+if [[ -d "$WORKER_ROOT/weight" ]]; then mv "$WORKER_ROOT/weight" "$BACKUP_ROOT/weight"; fi
+cp -a "$PACKAGE_ROOT/worker/weight" "$WORKER_ROOT/weight"
+chmod -R a+rX "$WORKER_ROOT/weight"
 chmod -R a+rX "$WORKER_ROOT/vision"
 install -o root -g root -m 0644 "$PACKAGE_ROOT/worker/php/detect.py" "$WORKER_ROOT/php/detect.py"
 install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0755 "$WORKER_ROOT/php/logs"
@@ -87,13 +90,12 @@ printf '%s' "$MIGRATION" | "$PY" -c 'import json,sys; r=json.load(sys.stdin); as
 cd "$WORKER_ROOT"
 runuser -u "$SERVICE_USER" -- "$PY" -B - <<'PY'
 from vision.reader import GaugeReader
-from ultralytics import YOLO
 r = GaugeReader(device='cpu')
-assert r.version == 'stream-gauge-needle-v1.0.1'
-assert r.config['needle']['fit']['confidence'] == .7
-assert r.config['dial_background']['unknown_preferred_family'] == 'white'
+assert r.version == 'gauge-route1-v3.0.0'
+assert r.config['needle']['confidence'] == .5
+assert r.mode == 'route1'
 r._load_yolo()
-YOLO(str(r.needle_weights))
+r._load_needle()
 print(r.version, '配置及模型加载成功（CPU）')
 PY
 
@@ -103,6 +105,7 @@ sed -e "s|@SERVICE_USER@|$SERVICE_USER|g" -e "s|@SERVICE_GROUP@|$SERVICE_GROUP|g
 # Preserve the existing site's URL and polling settings on upgrade.
 if [[ ! -f /etc/default/firecode-worker ]]; then
     printf '%s\n' "FIRECODE_SERVER_URL=${FIRECODE_SERVER_URL:-http://127.0.0.1}" \
+        "FIRECODE_SERVER_HOST=${FIRECODE_SERVER_HOST:-118.31.169.196}" \
         'FIRECODE_BATCH_SIZE=1' 'FIRECODE_SLEEP_IDLE=30' 'FIRECODE_SLEEP_BUSY=2' \
         > /etc/default/firecode-worker
 fi

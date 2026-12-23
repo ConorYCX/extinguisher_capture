@@ -1,0 +1,17 @@
+{
+  "color_zone.pt": {
+    "sha256": "bbf4acc0f301c7275e035bac9106f73742afde9f7939bd45c1442d973b50defa",
+    "original_path": "C:\\Users\\Conor\\Desktop\\firecode\\检测\\new_train\\color_zone.pt",
+    "purpose": "green region YOLO"
+  },
+  "needle_full.pt": {
+    "sha256": "be0d5a653eef3c57ea1f11773eef2cdcc6bcf77fb13d372509c58533a630c562",
+    "original_path": "C:\\Users\\Conor\\Desktop\\firecode\\检测\\new_train\\training_runs\\needle_full\\weights\\best.pt",
+    "purpose": "route1 full image needle detection"
+  },
+  "needle_crop.pt": {
+    "sha256": "10a590c83b757f1d284eb20bcf5ef87e173d3c848bc43c8474ad73d5e1cda242",
+    "original_path": "C:\\Users\\Conor\\Desktop\\firecode\\检测\\new_train\\training_runs\\needle_crop_round02\\weights\\best.pt",
+    "purpose": "route2 cropped needle segmentation"
+  }
+}

@@ -2,6 +2,9 @@
 
 /* 设备上传入口：保存图片，并将记录以 status=0 放入异步识别队列。 */
 
+header('Content-Type: application/json; charset=utf-8');
+require_once __DIR__ . '/control_store.php';
+
 $db_file = __DIR__ . '/database/audio_camera.db';
 $base_dir = __DIR__;
 
@@ -116,6 +119,13 @@ try {
 
 $ret = array('code'=>'OK','imei'=>$client_id,'time'=>$time,'sleep_time_ok'=>60,'sleep_time_err'=>60);//组合成key-value形式的数组
     
-echo json_encode($ret);//把数组转为json格式
+try {
+    // Older firmware still uploads; only capable firmware is offered a command.
+    if ((string)($_POST['config_protocol'] ?? '') === '1') {
+        $command=offer_device_command(control_db(),$client_id);
+        if ($command !== null) $ret['device_config']=$command;
+    }
+} catch(Throwable $error) { error_log('配置下发失败，保留等待重试: '.$error->getMessage()); }
+echo json_encode($ret,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);//把数组转为json格式
 
 ?>

@@ -110,6 +110,18 @@ function result_reason_text(array $row): string
     if (!empty($row['reason_text'])) return (string)$row['reason_text'];
     $code = (string)($row['reason'] ?? '');
     $translations = [
+        'needle_in_green_box' => '针段位于YOLO绿框内',
+        'needle_outside_green_box' => '针段位于YOLO绿框外',
+        'needle_near_green_box_boundary' => '针段接近绿框边界',
+        'needle_too_short_for_box_comparison' => '针段不足以判断位置',
+        'crop_needle_not_found' => '绿区裁剪图未检出指针',
+        'needle_mask_unusable' => '指针掩膜不可用',
+        'crop_needle_not_inside' => '裁剪针段与绿框关系不明确',
+        'green_roi_too_small' => '绿色框尺寸过小',
+        'yolo_green_not_found' => '未检测到绿区',
+        'green_band_geometry_unreliable' => '绿区色带拟合不可靠',
+        'green_regions_ambiguous' => '存在多个独立绿区',
+        'needle_too_short_for_zone_comparison' => '针段未可靠到达色带',
         'needle_in_green_zone' => '指针位于绿色范围内。',
         'needle_outside_green_zone' => '指针位于绿色范围外。',
         'needle_near_green_boundary' => '指针接近绿色边界，需要人工复核。',
@@ -129,6 +141,14 @@ function brief_result_reason(array $row): string
     $reason = (string)($row['reason'] ?? '');
     if (str_starts_with($reason, 'manual_override:')) return '人工确认异常';
     $translations = [
+        'needle_in_green_box' => '针段位于YOLO绿框内',
+        'needle_outside_green_box' => '针段位于YOLO绿框外',
+        'needle_near_green_box_boundary' => '针段接近绿框边界',
+        'needle_too_short_for_box_comparison' => '针段不足以判断位置',
+        'crop_needle_not_found' => '绿区裁剪图未检出指针',
+        'needle_mask_unusable' => '指针掩膜不可用',
+        'crop_needle_not_inside' => '裁剪针段与绿框关系不明确',
+        'green_roi_too_small' => '绿色框尺寸过小',
         'needle_outside_green_zone' => '指针在绿区外',
         'needle_near_green_boundary' => '指针接近绿区边界',
         'green_zone_not_found_all_rules' => '未识别到可靠绿区',
@@ -143,7 +163,7 @@ function brief_result_reason(array $row): string
         'needle_not_linear' => '指针形状不符合直线',
         'needle_line_not_radial' => '指针方向偏离表盘中心',
         'needle_direction_ambiguous' => '指针朝向不明确',
-        'needle_candidates_ambiguous' => '指针候选方向冲突',
+        'needle_candidates_ambiguous' => '候选方向或位置冲突',
         'needle_ambiguous' => '指针识别不明确',
         'needle_invalid_angle' => '指针角度无效',
         'yolo_gauge_not_found' => '未检测到表盘',

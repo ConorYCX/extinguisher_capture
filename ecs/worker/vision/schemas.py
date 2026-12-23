@@ -23,6 +23,8 @@ class GaugeResult:
     reason: str
     zone: str | None = None
     gauge_bbox: list[int] | None = None
+    green_bbox: list[int] | None = None
+    green_centerline: list[list[float]] = field(default_factory=list)
     color_intervals: dict[str, list[float]] = field(default_factory=dict)
     yolo_confidence: float = 0.0
     color_quality: dict[str, float] = field(default_factory=dict)
@@ -47,7 +49,7 @@ class GaugeResult:
         self.reasons = list(dict.fromkeys(self.reasons or self.reason.split(',')))
         self.reason_text = self.reason_text or explain(self.reasons)
         self.measurement_details.setdefault('confidence_definition',
-            'minimum_gauge_and_valid_needle_yolo_scores_not_classification_probability')
+            'minimum_green_and_valid_needle_yolo_scores_not_classification_probability')
         self.measurement_details.setdefault('readability_definition', 'binary_auto_readable_v1')
         self.confidence = _unit(self.confidence, "confidence")
         self.readability = _unit(self.readability, "readability")
@@ -68,7 +70,7 @@ class GaugeResult:
         return asdict(self)
 
     @classmethod
-    def review(cls, reason: str, model_version: str = "stream-gauge-yolo-edge-v0.4.0") -> "GaugeResult":
+    def review(cls, reason: str, model_version: str = "gauge-route1-v3.0.0") -> "GaugeResult":
         return cls(
             classification="review",
             confidence=0.0,

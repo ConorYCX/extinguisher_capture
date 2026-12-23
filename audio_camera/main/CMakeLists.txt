@@ -1,0 +1,25 @@
+idf_component_register(SRCS "main.c" "demo.c" "gy_gpio.c" "wifi.c"
+                           "modem_start.c" "modem_at.c" "modem_clock.c" "upload_response.c" "remote_config.c" "modem_http.c" "camera_image.c" "camera_network.c"
+                    INCLUDE_DIRS "." "inc")
+
+option(CAMERA_NETWORK_TEST_FAIL_WIFI_UPLOAD "Diagnostic: force first Wi-Fi upload to fail" OFF)
+option(CAMERA_NETWORK_TEST_SKIP_SNTP "Diagnostic: require real HTTP time on Wi-Fi" OFF)
+option(CAMERA_NETWORK_TEST_NO_AP "Diagnostic: use an absent Wi-Fi SSID to test connection fallback" OFF)
+foreach(test_option CAMERA_NETWORK_TEST_FAIL_WIFI_UPLOAD CAMERA_NETWORK_TEST_SKIP_SNTP CAMERA_NETWORK_TEST_NO_AP)
+    if(${test_option})
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE ${test_option}=1)
+    endif()
+endforeach()
+
+option(CAMERA_TIME_DIAGNOSTIC "Run device clock regression checks and simulate missed startup clock" OFF)
+if(CAMERA_TIME_DIAGNOSTIC)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE CAMERA_TIME_DIAGNOSTIC=1)
+endif()
+option(CAMERA_TIME_FORCE_HTTP "Diagnostic: ignore operator clock and require real HTTP time" OFF)
+if(CAMERA_TIME_FORCE_HTTP)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE CAMERA_TIME_FORCE_HTTP=1)
+endif()
+option(CAMERA_TIME_FAIL_PRIMARY "Diagnostic: simulate primary HTTP time source failure" OFF)
+if(CAMERA_TIME_FAIL_PRIMARY)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE CAMERA_TIME_FAIL_PRIMARY=1)
+endif()
