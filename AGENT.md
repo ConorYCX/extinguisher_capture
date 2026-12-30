@@ -10,12 +10,12 @@
 | [ecs](ecs/) | 识别与复核服务 v5.1.1 | 可独立部署，改动后需重新打包 |
 | [assets](assets/) | 盒体、盖板、开发板模型与结构资料 | 服务和文档引用 |
 | [datasets](datasets/) | route1 数据集副本 | 图片一份、三套标签、labelme JSON |
-| [releases](releases/) | 已发布的服务压缩包与校验值 | 被 `.gitignore` 忽略 |
+| [releases](releases/) | 已发布的服务压缩包与校验值 | 随仓库提交，v5.1.1 |
 
 ## 服务与发布
 
 - 版本见 [ecs/VERSION](ecs/VERSION)（`gauge-route1-v5.1.1`）。发布清单 [ecs/manifest.sha256](ecs/manifest.sha256) 覆盖 `ecs/` 下除自身外的全部 44 个文件，含 `AGENT.md`；改动其中任何文件后清单即失效。
-- 重新打包运行 `.\ecs\build_release.ps1`，它调用 `ecs/scripts/build_release.py`：重写 `manifest.sha256`，在 `releases/` 生成 `firecode-ecs-<版本>.tar.gz` 与同名 `.sha256`（同名文件会被覆盖），并把结果写入 `outputs/verification/release.json`。脚本要求 `ecs/` 内没有 `web/database`、`web/logs`、`web/audio_camera`、`.env`、`.db` 和 `.log`。
+- 重新打包运行 `.\ecs\build_release.ps1`，它调用 `ecs/scripts/build_release.py`：重写 `manifest.sha256`，在 `releases/` 生成 `firecode-ecs-<版本>.tar.gz` 与同名 `.sha256`（同名文件会被覆盖），并把结果写入 `outputs/verification/release.json`。脚本要求 `ecs/` 内没有 `web/database`、`web/logs`、`web/audio_camera`、`.env`、`.db` 和 `.log`。`releases/` 已纳入版本控制，打包结果需与代码一起提交。
 - 上传服务器后先执行 `sha256sum -c firecode-ecs-gauge-route1-v5.1.1.tar.gz.sha256`，再按 [安装与升级](ecs/docs/DEPLOY.md) 核对站点备份和数据库快照，保留回滚版本。
 - 本包的 `ecs/` 不含 `tests/` 与 `tools/`，回归测试和发布校验在开发仓库 `firecode/检测/new_train` 中运行。
 - 不要把数据库、站点密钥、设备标识、用户照片和运行日志打进发布包。
@@ -26,10 +26,10 @@
 
 ## 数据集
 
-[datasets/route1](datasets/route1/) 是 `firecode/检测/new_train/datasets/route1` 的副本，原目录未改动：图片只在 `images/` 存一份，三套 YOLO 标签和 labelme JSON 各自成目录，`manifest.json` 与 `split.csv` 只改了 `path` 字段。布局、与原目录的差异和训练前的准备见其中的 [README](datasets/route1/README.md)。
+[datasets/route1](datasets/route1/) 是 `firecode/检测/new_train/datasets/route1` 的副本，原目录未改动：图片只在 `images/` 存一份，三套 YOLO 标签和 labelme JSON 各自成目录，`manifest.json` 与 `split.csv` 只改了 `path` 字段。布局、与原目录的差异和训练前的准备见其中的 [README](datasets/route1/README.md)。`images/train/` 有 4,101 个文件，超过 GitHub 建议的单目录 3,000 个条目，克隆和网页浏览会变慢。
 
 ## 仓库边界
 
-- 本目录是 Git 仓库。`.gitignore` 已忽略 `/audio_camera/main/device_local.h`、`/ecs/web/database/`、`/ecs/web/logs/`、`/ecs/web/audio_camera/`、`/ecs/worker/php/logs/`、`/releases/`、`/outputs/`、`__pycache__/`、`*.pyc`、`*.env`。
-- `datasets/` 未列入忽略，且包含真实照片。按 [readme.md](readme.md) 的约定，真实照片不进入仓库；提交前先决定是加入忽略还是单独归档。
-- 不得提交 `device_local.h`、固件产物、站点密钥、运行数据库和真实设备日志。历史提交中包含旧凭据，清理前先与维护者确认。
+- 本目录是 Git 仓库。`.gitignore` 已忽略 `/audio_camera/main/device_local.h`、`/ecs/web/database/`、`/ecs/web/logs/`、`/ecs/web/audio_camera/`、`/ecs/worker/php/logs/`、`/outputs/`、`__pycache__/`、`*.pyc`、`*.env`。
+- `datasets/`、`assets/`、`releases/` 已随仓库提交。`datasets/route1` 含 4,426 张真实压力表照片，仓库公开可见；新增照片前先确认可以公开。
+- 不得提交 `device_local.h`、固件产物、站点密钥、运行数据库和真实设备日志。全部历史提交已核查，没有明文凭据；一旦凭据进入提交，先更换密钥再清理历史。

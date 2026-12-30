@@ -3,7 +3,6 @@
 /ecs/web/logs/
 /ecs/web/audio_camera/
 /ecs/worker/php/logs/
-/releases/
 /outputs/
 __pycache__/
 *.pyc
