@@ -4,7 +4,7 @@
 
 ## 图片如何流转
 
-1. [上传接口](../web/audio_camera2.php)保存原图、设备号、上传时间和可选硬件标识。设备无需等待模型推理。
+1. [上传接口](../web/audio_camera2.php)保存原图、设备号、上传时间、实际入口、可选固件版本和硬件标识。设备无需等待模型推理。
 2. [Worker](../worker/php/detect.py) 从 `get_pending_images.php` 领取带租约的任务，调用识别器。暂停时不领取新任务，未开始的任务释放回队列。
 3. `classify_batch.php` 接收判定和标注图。管理页与[小程序 API](MINI_API.md)共用[复核事务](../web/review_store.php)。
 4. 日期筛选使用 `upload_time` 对应的设备本地日期。起点为当日零时，终点不含次日零时。与设备号组合筛选时，两项均须匹配。

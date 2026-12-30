@@ -73,6 +73,7 @@ static int inspect_field(const char *key, const char *value) {
     if (!strcmp(key,"client_id")) { assert(!strcmp(value,"test")); fields_seen |= 1; }
     if (!strcmp(key,"imei")) { assert(!strcmp(value,"123456789012345")); fields_seen |= 2; }
     if (!strcmp(key,"iccid")) { assert(!strcmp(value,"898604D7152680000001")); fields_seen |= 4; }
+    if (!strcmp(key,"firmware_version")) { assert(!strcmp(value,"v5.0-test")); fields_seen |= 16; }
     if (!strcmp(key,"config_protocol")) { assert(!strcmp(value,"1")); fields_seen |= 8; }
     return ESP_OK;
 }
@@ -120,7 +121,7 @@ int camera_network_perform(void *c,const char *url,camera_upload_response_t *r,i
         event('K'); *status=200; return ESP_OK;
     }
     assert(!powered && level[0] && !level[46] && *stage==(unsigned)link_err);
-    assert(fields_seen==15);
+    assert(fields_seen==31);
     assert(captures==releases+1); uploads++; event('U'); *status=200; return ESP_OK;
 }
 bool camera_upload_accept(camera_upload_response_t *r,int status,const char *id,const char *url,uint64_t *ok,uint64_t *fail) {

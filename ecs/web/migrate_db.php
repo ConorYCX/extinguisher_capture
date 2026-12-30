@@ -60,6 +60,8 @@ function migrate_main(string $path): array
         $added = add_columns($connection, 'device_data', [
             'imei' => 'TEXT',
             'iccid' => 'TEXT',
+            'upload_endpoint' => 'TEXT',
+            'firmware_version' => 'TEXT',
             'status' => 'INTEGER NOT NULL DEFAULT 0',
             'lease_token' => 'TEXT',
             'leased_at' => 'TEXT',
@@ -94,6 +96,7 @@ function migrate_main(string $path): array
         $statement->execute(['2026-09-17-gauge-v1']);
         $statement->execute(['2026-11-02-recognition-details-v2']);
         $statement->execute([DEVICE_REVIEW_MIGRATION]);
+        $statement->execute(['upload-metadata-v4']);
         $connection->exec('COMMIT');
         return $added;
     } catch (Throwable $error) {
@@ -126,6 +129,8 @@ function migrate_classified(string $path, string $classification): array
         $added = add_columns($connection, 'classified_images', [
             'imei' => 'TEXT',
             'iccid' => 'TEXT',
+            'upload_endpoint' => 'TEXT',
+            'firmware_version' => 'TEXT',
             'machine_classification' => 'TEXT',
             'human_decision' => 'TEXT',
             'reviewed_at' => 'DATETIME',
@@ -158,6 +163,7 @@ function migrate_classified(string $path, string $classification): array
         $statement->execute(['2026-09-17-gauge-v1']);
         $statement->execute(['2026-11-02-recognition-details-v2']);
         $statement->execute([DEVICE_REVIEW_MIGRATION]);
+        $statement->execute(['upload-metadata-v4']);
         if ($statement->rowCount() === 1) {
             // 旧版只有从复核队列人工归档的记录带此标记。自动归档的异常仍须确认。
             $backfill = $connection->prepare("UPDATE classified_images SET

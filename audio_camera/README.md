@@ -6,7 +6,7 @@
 
 [快速开始](#快速开始) · [串口自检](#串口自检) · [配置模板](main/device_local.example.h) · [故障排查](tests/modem_host/README.md)
 
-固件版本由 [version.txt](version.txt) 唯一指定。仅在准备推送新版本时修改，日常构建、测试和烧录保持不变。串口启动日志中的 `App version` 显示发布版本，ELF 摘要区分同版本的不同构建。
+固件版本由 [version.txt](version.txt) 唯一指定。仅在准备推送新版本时修改，日常构建、测试和烧录保持不变。串口启动日志中的 `App version` 显示发布版本，ELF 摘要区分同版本的不同构建。拍照上传时，固件从应用描述中读取此版本，随表单字段 `firmware_version` 发送。更新 ECS 后，在管理页点击上传时间查看接口与版本。早期构建未发送版本号，显示为“未上报”。
 
 ## 快速开始
 

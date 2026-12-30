@@ -163,7 +163,7 @@ try {
     $connection->exec('PRAGMA abnormaldb.journal_mode = DELETE');
 
     $select = $connection->prepare(
-        'SELECT id, client_id, imei, iccid, upload_time, image_path, status, lease_token, result_hash
+        'SELECT id, client_id, imei, iccid, upload_endpoint, firmware_version, upload_time, image_path, status, lease_token, result_hash
          FROM device_data WHERE id = :id'
     );
     $review = $connection->prepare(
@@ -246,11 +246,11 @@ try {
                 $schema = $item['classification'] === 'normal' ? 'normaldb' : 'abnormaldb';
                 $statement = $connection->prepare(sprintf(
                     'INSERT INTO %s.classified_images
-                     (original_id, client_id, imei, iccid, machine_classification,
+                     (original_id, client_id, imei, iccid, upload_endpoint, firmware_version, machine_classification,
                       upload_time, image_path, confidence, readability, needle_angle,
                       green_interval, model_version, reason, lease_token, result_hash,
                       reason_text, reasons_json, measurement_details_json, dial_background_json, annotation_path, classified_at)
-                     VALUES (:original_id, :client_id, :imei, :iccid, :machine_classification,
+                     VALUES (:original_id, :client_id, :imei, :iccid, :upload_endpoint, :firmware_version, :machine_classification,
                       :upload_time, :image_path, :confidence, :readability,
                       :needle_angle, :green_interval, :model_version, :reason, :lease_token, :result_hash,
                       :reason_text, :reasons_json, :measurement_details_json, :dial_background_json, :annotation_path, CURRENT_TIMESTAMP)',
@@ -259,6 +259,7 @@ try {
                 $statement->execute([
                     ':original_id' => $image['id'], ':client_id' => $image['client_id'],
                     ':imei' => $image['imei'], ':iccid' => $image['iccid'],
+                    ':upload_endpoint' => $image['upload_endpoint'], ':firmware_version' => $image['firmware_version'],
                     ':machine_classification' => $item['classification'],
                     ':upload_time' => $image['upload_time'], ':image_path' => $image['image_path'],
                     ':confidence' => $item['confidence'], ':readability' => $item['readability'],

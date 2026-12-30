@@ -1,6 +1,6 @@
 # 🧯 Firecode · 灭火器压力表巡检
 
-ESP32-S3 相机定时拍照，通过 4G 上传。服务器定位色区和指针，保留原图、标注图与判定依据，供巡检人员确认。
+ESP32-S3 相机定时拍照，通过 4G 或 Wi-Fi 上传。服务器定位色区和指针，保留原图、标注图与判定依据，供巡检人员确认。
 
 [📷 设备固件](audio_camera/README.md) · [☁️ 服务部署](ecs/docs/DEPLOY.md) · [🔌 设备协议](ecs/docs/DEVICE_CONFIG.md) · [📱 小程序接口](ecs/docs/MINI_API.md)
 

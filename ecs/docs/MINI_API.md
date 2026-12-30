@@ -34,6 +34,8 @@ curl -fsS -H "Authorization: Bearer $FIRECODE_MINI_READ_TOKEN" \
 | GET | image | 传 view、id 和 kind，original 为原图，annotation 为标注图。业务后端转发字节或受控临时地址。禁止传入路径。 |
 | POST | review | 仅复核密钥可用。Content-Type 为 application/json，传入来源 view、整数 id 和 decision。 |
 
+单条详情（`detail`）另含 `upload_endpoint` 和 `firmware_version`，值为字符串或 null。列表保持原有结构。
+
 view 可为 pending（待处理或检测中）、review（需人工判读）、normal、abnormal。unconfirmed=1 仅用于异常视图。page 从 1 开始，limit 默认 20，最大 100。upload_date 使用上报时间的 YYYY-MM-DD 日期，支持旧时间中的下划线。设备号和日期可以同时过滤。记录以 view 和 id 联合定位，各库 id 可能相同，转库后重新获取 id。original_id 用于关联原上传记录。
 
 列表返回 id、original_id、view、client_id、upload_time、machine_classification、human_decision、reviewed_at、needs_review、confidence、reason_text、has_photo、has_annotation。confidence 是自动判读时有效针框与绿区框检测得分的较小值，不能视为状态正确概率。复核或未处理时可能为零或空。机器判异常且 human_decision 为空时显示“疑似异常，待确认”。异常确认后留库，否决后移入正常库，机器原结论保留。待复核图由操作员决定进入正常或异常库。
