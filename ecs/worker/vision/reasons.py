@@ -1,5 +1,10 @@
 """Stable machine codes and readable operator explanations."""
 MESSAGES = {
+    'dominant_color_conflict':'针段主要落在红区或黄区，绿框交叠，需复核',
+    'shaft_inside_yellow_outside_green':'实测针段主要位于黄区内部且未明显进入绿区，疑似异常待确认',
+    'green_boundary_confirmed':'原图与增强图针轴一致，实测针段进入绿区且未触及红黄区',
+    'shaft_inside_red_outside_green':'实测针段主要位于红区内部且未明显进入绿区，疑似异常待确认',
+    'red_green_conflict':'针轴与红区、绿区证据冲突，需要人工复核',
     'needle_in_green_box':'针段位于YOLO绿色框内部',
     'needle_outside_green_box':'针段位于YOLO绿色框外',
     'needle_near_green_box_boundary':'针段接近绿框边界',
@@ -30,7 +35,7 @@ MESSAGES = {
     'needle_fit_weak': '指针拟合不可靠',
     'needle_not_linear': '指针边缘不符合直线形状',
     'needle_line_not_radial': '拟合直线偏离表盘中心方向',
-    'needle_direction_ambiguous': '无法确定指针朝向',
+    'needle_direction_ambiguous': '指针方向证据不足或两种拟合结果冲突',
     'needle_candidates_ambiguous': '多个指针候选方向或位置冲突',
     'needle_invalid_angle': '指针角度无效',
     'needle_invalid_bbox': '指针检测框无效',

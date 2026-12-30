@@ -474,7 +474,11 @@ camera_fb_t *cam_take(TickType_t timeout)
 {
     camera_fb_t *dma_buffer = NULL;
     TickType_t start = xTaskGetTickCount();
-    xQueueReceive(cam_obj->frame_buffer_queue, (void *)&dma_buffer, timeout);
+retry_frame:
+    dma_buffer = NULL;
+    TickType_t elapsed = xTaskGetTickCount() - start;
+    if (elapsed >= timeout) return NULL;
+    xQueueReceive(cam_obj->frame_buffer_queue, (void *)&dma_buffer, timeout - elapsed);
     if (dma_buffer) {
         if(cam_obj->jpeg_mode){
             // find the end marker for JPEG. Data after that can be discarded
@@ -486,7 +490,7 @@ camera_fb_t *cam_take(TickType_t timeout)
             } else {
                 ESP_LOGW(TAG, "NO-EOI");
                 cam_give(dma_buffer);
-                return cam_take(timeout - (xTaskGetTickCount() - start));//recurse!!!!
+                goto retry_frame; // 坏帧共用原始期限，防止无符号下溢和递归耗尽栈
             }
         } else if(cam_obj->psram_mode && cam_obj->in_bytes_per_pixel != cam_obj->fb_bytes_per_pixel){
             //currently this is used only for YUV to GRAYSCALE

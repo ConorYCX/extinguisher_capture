@@ -112,12 +112,13 @@ function normalize_item(array $item): array
 
 function existing_result(PDO $connection, string $token): ?array
 {
-    foreach (['normaldb' => 'normal', 'abnormaldb' => 'abnormal'] as $schema => $classification) {
-        $statement = $connection->prepare("SELECT result_hash FROM $schema.classified_images WHERE lease_token = :token");
+    // 人工结论可能已将记录移到另一库。重试只校验 Worker 原判及其哈希，不用所在库推断原判。
+    foreach (['normaldb', 'abnormaldb'] as $schema) {
+        $statement = $connection->prepare("SELECT machine_classification, result_hash FROM $schema.classified_images WHERE lease_token = :token");
         $statement->execute([':token' => $token]);
         $row = $statement->fetch(PDO::FETCH_ASSOC);
         if ($row) {
-            return ['classification' => $classification, 'result_hash' => $row['result_hash']];
+            return $row;
         }
     }
     return null;
@@ -162,7 +163,7 @@ try {
     $connection->exec('PRAGMA abnormaldb.journal_mode = DELETE');
 
     $select = $connection->prepare(
-        'SELECT id, client_id, upload_time, image_path, status, lease_token, result_hash
+        'SELECT id, client_id, imei, iccid, upload_time, image_path, status, lease_token, result_hash
          FROM device_data WHERE id = :id'
     );
     $review = $connection->prepare(
@@ -186,11 +187,15 @@ try {
     foreach ($items as $item) {
         $annotation_created = false;
         $annotation_path = null;
+        $transaction_started = false;
         try {
             $connection->exec('BEGIN IMMEDIATE');
+            $transaction_started = true;
             $existing = existing_result($connection, $item['lease_token']);
             if ($existing !== null) {
-                if ($existing['classification'] !== $item['classification'] || $existing['result_hash'] !== $item['result_hash']) {
+                // 旧记录的原判可能为空，结果哈希本身已涵盖分类、原图 ID 和租约。
+                if (($existing['machine_classification'] !== null && $existing['machine_classification'] !== $item['classification'])
+                    || !hash_equals((string)$existing['result_hash'], $item['result_hash'])) {
                     throw new DomainException('lease_token 已用于不同结果');
                 }
                 $connection->exec('COMMIT');
@@ -201,6 +206,7 @@ try {
 
             $select->execute([':id' => $item['image_id']]);
             $image = $select->fetch(PDO::FETCH_ASSOC);
+            $select->closeCursor();
             if (!$image) {
                 throw new UnexpectedValueException('记录不存在或租约结果不可重放');
             }
@@ -230,7 +236,7 @@ try {
                 ':measurement_details_json' => $item['measurement_details_json'],
                 ':dial_background_json' => $item['dial_background_json'], ':annotation_path' => $annotation_path,
             ];
-            // review 留在主库等待人工确认；正常和异常则分别转存归档库。
+            // review 留在主库，abnormal 写入异常库等待人工确认。人工结论和时间默认为 NULL。
             if ($item['classification'] === 'review') {
                 $review->execute($parameters);
                 if ($review->rowCount() !== 1) {
@@ -240,16 +246,20 @@ try {
                 $schema = $item['classification'] === 'normal' ? 'normaldb' : 'abnormaldb';
                 $statement = $connection->prepare(sprintf(
                     'INSERT INTO %s.classified_images
-                     (original_id, client_id, upload_time, image_path, confidence, readability, needle_angle,
+                     (original_id, client_id, imei, iccid, machine_classification,
+                      upload_time, image_path, confidence, readability, needle_angle,
                       green_interval, model_version, reason, lease_token, result_hash,
                       reason_text, reasons_json, measurement_details_json, dial_background_json, annotation_path, classified_at)
-                     VALUES (:original_id, :client_id, :upload_time, :image_path, :confidence, :readability,
+                     VALUES (:original_id, :client_id, :imei, :iccid, :machine_classification,
+                      :upload_time, :image_path, :confidence, :readability,
                       :needle_angle, :green_interval, :model_version, :reason, :lease_token, :result_hash,
                       :reason_text, :reasons_json, :measurement_details_json, :dial_background_json, :annotation_path, CURRENT_TIMESTAMP)',
                     $schema
                 ));
                 $statement->execute([
                     ':original_id' => $image['id'], ':client_id' => $image['client_id'],
+                    ':imei' => $image['imei'], ':iccid' => $image['iccid'],
+                    ':machine_classification' => $item['classification'],
                     ':upload_time' => $image['upload_time'], ':image_path' => $image['image_path'],
                     ':confidence' => $item['confidence'], ':readability' => $item['readability'],
                     ':needle_angle' => $item['needle_angle'], ':green_interval' => $item['green_interval'],
@@ -268,7 +278,8 @@ try {
             $results[] = ['image_id' => $item['image_id'], 'status' => 'success', 'classification' => $item['classification']];
             $success++;
         } catch (Throwable $error) {
-            if ($connection->inTransaction()) {
+            // BEGIN IMMEDIATE 通过 SQL 手动开启，部分 PDO SQLite 版本不会更新 inTransaction()。
+            if ($transaction_started) {
                 $connection->exec('ROLLBACK');
             }
             if ($annotation_created && $annotation_path !== null) {

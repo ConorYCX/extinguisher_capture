@@ -1,5 +1,5 @@
 param(
-    [string]$Port = 'COM3',
+    [Parameter(Mandatory=$true)][ValidatePattern("^COM[0-9]+$")][string]$Port,
     [int]$Baud = 460800
 )
 
@@ -10,6 +10,11 @@ $flashBuild = Join-Path $PSScriptRoot 'build'
 $flashManifest = Join-Path $flashBuild 'flash_args'
 if (!(Test-Path -LiteralPath $flashManifest)) {
     throw 'Build first with ./build_upload.ps1; build/flash_args is missing.'
+}
+
+if (!(Select-String -LiteralPath $flashManifest -Pattern '^0x210000\s+install\.bin\s*$' -Quiet) -or
+    [IO.File]::ReadAllText((Join-Path $flashBuild 'install.bin')) -cne 'NEW1') {
+    throw 'Missing installation marker. Rebuild before flashing.'
 }
 
 # Use the generated offsets, mode and frequency together. Never override the

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
-WEB_ROOT="${1:-/www/wwwroot/118.31.169.196}"
+WEB_ROOT="${1:-${WEB_ROOT:?Set WEB_ROOT or pass a site directory}}"
 WORKER_ROOT="${WORKER_ROOT:-/opt/firecode-worker}"
-if [[ -x /www/server/php/82/bin/php ]]; then PHP_BIN="${PHP_BIN:-/www/server/php/82/bin/php}"; else PHP_BIN="${PHP_BIN:-php}"; fi
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/php_cli.sh"
+PHP_BIN="$(resolve_php_cli)"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 printf 'Web: %s\nWorker: %s\nPHP: %s\n' "$WEB_ROOT" "$WORKER_ROOT" "$PHP_BIN"
 test -d "$WEB_ROOT"
-"$PHP_BIN" -r 'echo "PHP ",PHP_VERSION,"\n";'
-"$PHP_BIN" -r 'if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) {fwrite(STDERR,"缺少pdo_sqlite\n"); exit(1);} echo "pdo_sqlite OK\n";'
+check_php_cli
+for file in "$SCRIPT_DIR"/../web/*.php; do "$PHP_BIN" -l "$file"; done
 "$PYTHON_BIN" -c 'import sys,sqlite3; assert sys.version_info >= (3,10); print(sys.version)'
 id "${SERVICE_USER:-www}"
 for path in "$WEB_ROOT/database" "$WEB_ROOT/audio_camera"; do

@@ -95,3 +95,26 @@ function acknowledge_device_command(PDO $db,string $id,string $client,string $ur
         $q=$db->prepare("UPDATE device_config_commands SET status='acknowledged',acknowledged_at=COALESCE(acknowledged_at,CURRENT_TIMESTAMP) WHERE command_id=?");$q->execute([$id]);$db->exec('COMMIT');return true;
     } catch(Throwable $error) {if($db->inTransaction())$db->exec('ROLLBACK');throw $error;}
 }
+
+// 可选的设备回包认证。旧固件不带挑战值，保留原 JSON。
+// MAC 覆盖实际发送的 JSON 字节，设备无需重新序列化字段。
+function check_reply_auth(): void {
+    $nonce = $_POST['reply_nonce'] ?? null;
+    if ($nonce === null) return;
+    $key = getenv('FIRECODE_REPLY_KEY');
+    if (!is_string($nonce) || !preg_match('/^[0-9a-f]{32}$/D', $nonce) ||
+        !is_string($key) || !preg_match('/^[0-9a-f]{64}$/D', $key)) {
+        http_response_code(503);
+        echo '{"code":"ERROR","message":"reply authentication unavailable"}';
+        exit;
+    }
+}
+function device_response(string $operation, array $data, int $status=200): void {
+    http_response_code($status);
+    $payload = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    $nonce = $_POST['reply_nonce'] ?? null;
+    if ($nonce === null) { echo $payload; return; }
+    $key = getenv('FIRECODE_REPLY_KEY');
+    $tag = hash_hmac('sha256', "$operation\n$nonce\n$status\n".$payload, $key);
+    echo '{"mac":"'.$tag.'","payload":'.$payload.'}';
+}

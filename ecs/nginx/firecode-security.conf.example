@@ -1,4 +1,4 @@
-# Add these rules inside the server block for 118.31.169.196.
+# Add these rules inside the server block for camera.example.com.
 client_max_body_size 16m;
 # Set post_max_size = 16M (or larger) in this site's PHP configuration too.
 

@@ -7,3 +7,5 @@ __pycache__/
 *.orig
 *.log
 .DS_Store
+/main/device_local.h
+/.vscode/

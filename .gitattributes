@@ -1,0 +1,4 @@
+# Preserve exact release hashes on Windows and Linux.
+ecs/** -text
+audio_camera/*.ps1 text eol=lf
+audio_camera/main/*.[ch] text eol=lf

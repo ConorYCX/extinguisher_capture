@@ -356,14 +356,19 @@ esp_err_t esp_camera_deinit()
     return ret;
 }
 
-#define FB_GET_TIMEOUT (10000 / portTICK_PERIOD_MS)
 
-camera_fb_t *esp_camera_fb_get()
+
+camera_fb_t *esp_camera_fb_get(void)
+{
+    return esp_camera_fb_get_timeout(10000);
+}
+
+camera_fb_t *esp_camera_fb_get_timeout(unsigned timeout_ms)
 {
     if (s_state == NULL) {
         return NULL;
     }
-    camera_fb_t *fb = cam_take(FB_GET_TIMEOUT);
+    camera_fb_t *fb = cam_take(pdMS_TO_TICKS(timeout_ms));
     //set the frame properties
     if (fb) {
         fb->width = resolution[s_state->sensor.status.framesize].width;

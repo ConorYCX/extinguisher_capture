@@ -13,3 +13,8 @@ set(EXTRA_COMPONENT_DIRS "${EXTRA_COMPONENT_DIRS} components/components"
 # include($ENV{IOT_SOLUTION_PATH}/component.cmake)
 add_compile_options(-fdiagnostics-color=always) # 编译时候设置彩色输出
 project(audioCamera)
+# Rewriting even the identical binary must restore the two compiled defaults.
+file(WRITE "${CMAKE_BINARY_DIR}/install.bin" "NEW1")
+foreach(target flash app-flash)
+    esptool_py_flash_to_partition(${target} install "${CMAKE_BINARY_DIR}/install.bin")
+endforeach()

@@ -1,0 +1,70 @@
+{
+  "version": "gauge-route1-v5.1.1",
+  "policy": "v3_colors+v3_needle@std",
+  "workflow_sha256": "3abab29dbe89cc6ad988855f5f7c6bea8381ef2854a12b14673b40522ea89803",
+  "steps": [
+    {
+      "name": "v3_colors+v3_needle@std",
+      "green": "v3_colors",
+      "needle": "v3_needle",
+      "green_min": 0.45,
+      "needle_min": 0.5,
+      "size": 960,
+      "dedup": false,
+      "ridge": false,
+      "red_guard": true,
+      "local_retry": true,
+      "dual_fit": true
+    },
+    {
+      "name": "v3_colors+v3_needle@std_768",
+      "green": "v3_colors",
+      "needle": "v3_needle",
+      "green_min": 0.45,
+      "needle_min": 0.5,
+      "size": 768,
+      "dedup": false,
+      "ridge": false,
+      "red_guard": true,
+      "local_retry": true,
+      "dual_fit": true
+    },
+    {
+      "name": "v3_colors+v3_needle@std_1280",
+      "green": "v3_colors",
+      "needle": "v3_needle",
+      "green_min": 0.45,
+      "needle_min": 0.5,
+      "size": 1280,
+      "dedup": false,
+      "ridge": false,
+      "red_guard": true,
+      "local_retry": true,
+      "dual_fit": true
+    },
+    {
+      "name": "v3_colors+v3_needle@std_hsv",
+      "green": "v3_colors",
+      "needle": "v3_needle",
+      "green_min": 0.55,
+      "needle_min": 0.6,
+      "size": 960,
+      "dedup": false,
+      "ridge": false,
+      "red_guard": true,
+      "local_retry": true,
+      "photo_retry": true,
+      "dual_fit": true
+    }
+  ],
+  "models": {
+    "v3_colors": {
+      "path": "../../weight/v3_colors.pt",
+      "sha256": "96b24301c8532929409e3d50cf8850bda9cd915aa64bf594fffd940f7c43d69b"
+    },
+    "v3_needle": {
+      "path": "../../weight/v3_needle.pt",
+      "sha256": "2dd843da9b0118aa550eed335cbbf66d632a4557408b5cd84e53e29de5273b4c"
+    }
+  }
+}

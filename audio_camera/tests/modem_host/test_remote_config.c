@@ -1,4 +1,6 @@
 #include "remote_config.h"
+#include "esp_partition.h"
+#include "upload_response.h"
 #include "nvs.h"
 #include <assert.h>
 #include <stdio.h>
@@ -7,12 +9,32 @@
 
 static unsigned char disk[1024], staged[1024];
 static size_t disk_size, staged_size;
-static bool fail_commit;
+static bool fail_commit, fail_clear;
+static esp_partition_t install = {1};
+static unsigned interval_writes;
+const esp_partition_t *esp_partition_find_first(int type, int subtype, const char *name) {
+    assert(type==1 && subtype==0x40 && !strcmp(name,"install"));
+    return &install;
+}
+esp_err_t esp_partition_read(const esp_partition_t *p,size_t off,void *data,size_t bytes) {
+    assert(!off && bytes==4); memcpy(data,&p->marker,bytes); return ESP_OK;
+}
+esp_err_t esp_partition_write(const esp_partition_t *p,size_t off,const void *data,size_t bytes) {
+    assert(p==&install && !off && bytes==4 && install.marker);
+    if (fail_clear) return ESP_FAIL;
+    memcpy(&install.marker,data,bytes);
+    return ESP_OK;
+}
+esp_err_t nvs_set_i32(nvs_handle_t h,const char *key,int32_t value) {
+    assert(h==2 && value==720 && !strcmp(key,"sleep_time_ok"));
+    interval_writes++; return ESP_OK;
+}
 void camera_test_log(const char *tag,const char *format,...) {
     va_list args;va_start(args,format);vprintf(format,args);va_end(args);puts("");
 }
 const char *esp_err_to_name(esp_err_t err) { return err ? "error" : "ESP_OK"; }
 esp_err_t nvs_open(const char *name, int mode, nvs_handle_t *handle) {
+    if (!strcmp(name,"storage")) { *handle=2; return ESP_OK; }
     assert(!strcmp(name,"camera_remote"));
     if (mode==NVS_READONLY&&!disk_size)return ESP_ERR_NVS_NOT_FOUND;
     *handle=1; return ESP_OK;
@@ -26,16 +48,17 @@ esp_err_t nvs_set_blob(nvs_handle_t h,const char *key,const void *value,size_t s
     assert(size<=sizeof(staged));memcpy(staged,value,size);staged_size=size;return ESP_OK;
 }
 esp_err_t nvs_commit(nvs_handle_t h) {
+    if (h==2) return ESP_OK;
     if(fail_commit)return ESP_FAIL;
     memcpy(disk,staged,staged_size);disk_size=staged_size;return ESP_OK;
 }
 void nvs_close(nvs_handle_t h) {}
 
-static const char *url="http://118.31.169.196//audio_camera2.php";
+static const char *url="http://upload.test//audio_camera2.php";
 static const char *token_a="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 static const char *token_b="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 static esp_err_t boot_with_defaults(const char *id,const char *server_url) {
-    return camera_remote_config_init(id,server_url,id);
+    return camera_remote_config_init(id,server_url);
 }
 static esp_err_t command(const char *token,const char *old,const char *next) {
     cJSON *json=cJSON_CreateObject();
@@ -70,7 +93,7 @@ int main(void) {
     assert(command(token_b,"442-B","442-B")==ESP_OK);
     assert(command(token_b,"442-B","wrong")==ESP_ERR_INVALID_STATE);
     assert(!strcmp(camera_remote_command_id(),token_b));
-    assert(!strcmp(camera_remote_ack_url(),"http://118.31.169.196//device_config_ack.php"));
+    assert(!strcmp(camera_remote_ack_url(),"http://upload.test//device_config_ack.php"));
     assert(!camera_remote_accept_ack("{\"code\":\"OK\",\"command_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",200));
     assert(camera_remote_accept_ack("{\"code\":\"OK\",\"command_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",200));
     reboot();assert(!camera_remote_pending_ack());
@@ -92,51 +115,55 @@ int main(void) {
     assert(command(token_b,"B","C")==ESP_OK);
     assert(boot_with_defaults("A","http://example.com/audio_camera2.php")==ESP_OK);
     assert(!strcmp(camera_remote_client_id(),"C"));
-    puts("PASS firmware A -> server B -> server C; old ID must follow effective ID");
-
-    /* A -> server B -> flash C -> server D, with a pending B receipt. */
-    disk_size=staged_size=0;
-    assert(boot_with_defaults("A","http://example.com/audio_camera2.php")==ESP_OK);
-    assert(command(token_a,"A","B")==ESP_OK);
+    puts("PASS server changes persist on normal boot");
+    const char *base="http://example.com/audio_camera2.php";
+    char host[96];
+    assert(camera_remote_probe_host(base,host,sizeof(host))==ESP_OK && !strcmp(host,"upload.test"));
+    install.marker=1;
+    assert(camera_remote_probe_host(base,host,sizeof(host))==ESP_OK && !strcmp(host,"example.com"));
+    assert(install.marker);
     fail_commit=true;
-    assert(boot_with_defaults("C","http://example.com/audio_camera2.php")==ESP_FAIL);
-    fail_commit=false;
-    assert(boot_with_defaults("A","http://example.com/audio_camera2.php")==ESP_OK);
-    assert(!strcmp(camera_remote_client_id(),"B")&&camera_remote_pending_ack());
-    assert(boot_with_defaults("C","http://example.com/audio_camera2.php")==ESP_OK);
-    assert(!strcmp(camera_remote_client_id(),"C")&&!camera_remote_pending_ack());
-    assert(!strcmp(camera_remote_server_url(),url));
-    assert(command(token_b,"B","D")==ESP_ERR_INVALID_ARG);
-    assert(command(token_b,"C","D")==ESP_OK);
-    assert(boot_with_defaults("C","http://example.com/audio_camera2.php")==ESP_OK);
-    assert(!strcmp(camera_remote_client_id(),"D"));
-    assert(camera_remote_pending_ack());
-    assert(boot_with_defaults("A","http://example.com/audio_camera2.php")==ESP_OK);
-    assert(!strcmp(camera_remote_client_id(),"A")&&!camera_remote_pending_ack());
-    puts("PASS firmware A -> server B -> flash C -> server D; default changes win once, including rollback");
+    assert(boot_with_defaults("A",base)==ESP_FAIL && install.marker);
+    fail_commit=false; fail_clear=true;
+    assert(boot_with_defaults("A",base)==ESP_FAIL && install.marker);
+    fail_clear=false;
+    assert(boot_with_defaults("A",base)==ESP_OK && !install.marker);
+    assert(!strcmp(camera_remote_client_id(),"A") && !strcmp(camera_remote_server_url(),base));
+    assert(!camera_remote_pending_ack() && !*camera_remote_ack_url());
+    puts("PASS identical reflash restores both defaults, handles interrupted writes and clears old ACK");
 
-    /* Import the exact previous blob format, preserve URL, apply the new ID. */
-    struct {
-        unsigned magic;
-        char client[65], url[181], token[65], ack[181];
-    } legacy={0};
-    legacy.magic=0x52434631u;
-    strcpy(legacy.client,"B");strcpy(legacy.url,url);
-    strcpy(legacy.token,token_a);strcpy(legacy.ack,"http://example.com/device_config_ack.php");
-    memcpy(disk,&legacy,sizeof(legacy));disk_size=sizeof(legacy);
-    assert(boot_with_defaults("C","http://example.com/audio_camera2.php")==ESP_OK);
-    assert(!strcmp(camera_remote_client_id(),"C")&&!camera_remote_pending_ack());
-    assert(!strcmp(camera_remote_server_url(),url));
-    assert(command(token_b,"C","D")==ESP_OK);
-    assert(boot_with_defaults("C","http://example.com/audio_camera2.php")==ESP_OK);
-    assert(!strcmp(camera_remote_client_id(),"D"));
-    puts("PASS legacy NVS upgrade; firmware ID wins once, subsequent server ID survives reboot");
+    camera_upload_response_t reply={0};
+    uint64_t ok=60,fail=1;
+    reply.length=snprintf(reply.data,sizeof(reply.data),
+        "{\"imei\":\"A\",\"code\":\"OK\",\"sleep_time_ok\":720,\"sleep_time_err\":1,"
+        "\"device_config\":{\"command_id\":\"%s\",\"old_client_id\":\"A\","
+        "\"new_client_id\":\"B\",\"server_url\":\"%s\"}}",token_a,url);
+    assert(!camera_upload_accept(&reply,503,"A",base,&ok,&fail));
+    assert(!camera_upload_accept(&reply,200,"other",base,&ok,&fail));
+    assert(ok==60 && !camera_remote_pending_ack());
+    assert(camera_upload_accept(&reply,200,"A",base,&ok,&fail));
+    assert(ok==720 && fail==1 && interval_writes==1);
+    assert(boot_with_defaults("A",base)==ESP_OK && !install.marker);
+    assert(!strcmp(camera_remote_client_id(),"B") && !strcmp(camera_remote_server_url(),url));
+    assert(camera_remote_pending_ack() && !strcmp(camera_remote_ack_url(),"http://example.com/device_config_ack.php"));
+    assert(command(token_b,"B","")==ESP_ERR_INVALID_ARG);
+    assert(command(token_b,"B","invalid name")==ESP_ERR_INVALID_ARG);
+    assert(!strcmp(camera_remote_client_id(),"B"));
+    puts("PASS real upload receipt changes both defaults, skips unchanged interval, and survives restart");
 
-    disk_size=staged_size=0;
-    assert(camera_remote_config_init("auto_mac","http://example.com/audio_camera2.php","")==ESP_OK);
+    install.marker=1;
+    assert(boot_with_defaults("C","http://new.test/camera.php")==ESP_OK && !install.marker);
+    assert(!strcmp(camera_remote_client_id(),"C") && !strcmp(camera_remote_server_url(),"http://new.test/camera.php"));
+    assert(!camera_remote_pending_ack());
+    assert(command(token_b,"C","D")==ESP_OK);
+    assert(boot_with_defaults("C",base)==ESP_OK && !strcmp(camera_remote_client_id(),"D"));
+    puts("PASS changed reflash, followed by new remote override");
+
+    install.marker=1;
+    assert(camera_remote_config_init("auto_mac",base)==ESP_OK);
     assert(command(token_a,"auto_mac","B")==ESP_OK);
-    assert(camera_remote_config_init("auto_imei","http://example.com/audio_camera2.php","")==ESP_OK);
+    assert(camera_remote_config_init("auto_imei",base)==ESP_OK);
     assert(!strcmp(camera_remote_client_id(),"B")&&camera_remote_pending_ack());
-    puts("PASS automatic IMEI/MAC fallback changes do not masquerade as a new compiled ID");
+    puts("PASS automatic fallback changes do not masquerade as a reflash");
     return 0;
 }

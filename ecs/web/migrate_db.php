@@ -2,6 +2,8 @@
 /* 可重复执行的 SQLite 迁移入口：创建缺失表和索引，并只补充不存在的列。 */
 header('Content-Type: application/json; charset=utf-8');
 
+const DEVICE_REVIEW_MIGRATION = '2026-12-26-device-identifiers-review-v3';
+
 $database_dir = __DIR__ . '/database';
 if (!is_dir($database_dir) && !mkdir($database_dir, 0755, true) && !is_dir($database_dir)) {
     http_response_code(500);
@@ -21,7 +23,7 @@ function column_names(PDO $connection, string $table): array
 {
     $columns = [];
     foreach ($connection->query('PRAGMA table_info(' . $table . ')') as $row) {
-        $columns[$row['name']] = true;
+        $columns[strtolower($row['name'])] = true;
     }
     return $columns;
 }
@@ -56,6 +58,8 @@ function migrate_main(string $path): array
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
         $added = add_columns($connection, 'device_data', [
+            'imei' => 'TEXT',
+            'iccid' => 'TEXT',
             'status' => 'INTEGER NOT NULL DEFAULT 0',
             'lease_token' => 'TEXT',
             'leased_at' => 'TEXT',
@@ -81,12 +85,15 @@ function migrate_main(string $path): array
         )");
         $connection->exec('CREATE INDEX IF NOT EXISTS idx_device_claim ON device_data(status, leased_at, created_at)');
         $connection->exec('CREATE INDEX IF NOT EXISTS idx_device_client_claim ON device_data(client_id, status, leased_at, created_at)');
+        $connection->exec('CREATE INDEX IF NOT EXISTS idx_device_upload_time ON device_data(upload_time)');
+        $connection->exec('CREATE INDEX IF NOT EXISTS idx_device_client_time ON device_data(client_id, upload_time)');
         $connection->exec('UPDATE device_data SET status = 0 WHERE status IS NULL');
         $connection->exec("UPDATE device_data SET status = 0, lease_token = NULL, leased_at = NULL
                            WHERE status = 1 AND (lease_token IS NULL OR leased_at IS NULL)");
         $statement = $connection->prepare('INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)');
         $statement->execute(['2026-09-17-gauge-v1']);
         $statement->execute(['2026-11-02-recognition-details-v2']);
+        $statement->execute([DEVICE_REVIEW_MIGRATION]);
         $connection->exec('COMMIT');
         return $added;
     } catch (Throwable $error) {
@@ -95,7 +102,7 @@ function migrate_main(string $path): array
     }
 }
 
-function migrate_classified(string $path): array
+function migrate_classified(string $path, string $classification): array
 {
     // 正常、异常归档库共用此结构，并按 original_id 与 lease_token 防止重复写入。
     $connection = connection_for($path);
@@ -117,6 +124,11 @@ function migrate_classified(string $path): array
             classified_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
         $added = add_columns($connection, 'classified_images', [
+            'imei' => 'TEXT',
+            'iccid' => 'TEXT',
+            'machine_classification' => 'TEXT',
+            'human_decision' => 'TEXT',
+            'reviewed_at' => 'DATETIME',
             'confidence' => 'REAL',
             'readability' => 'REAL',
             'needle_angle' => 'REAL',
@@ -137,12 +149,24 @@ function migrate_classified(string $path): array
             applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
         $connection->exec('CREATE INDEX IF NOT EXISTS idx_classified_client ON classified_images(client_id)');
+        $connection->exec('CREATE INDEX IF NOT EXISTS idx_classified_upload_time ON classified_images(upload_time)');
+        $connection->exec('CREATE INDEX IF NOT EXISTS idx_classified_client_time ON classified_images(client_id, upload_time)');
         $connection->exec('CREATE UNIQUE INDEX IF NOT EXISTS uq_classified_original ON classified_images(original_id)');
         $connection->exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_classified_lease
                            ON classified_images(lease_token) WHERE lease_token IS NOT NULL");
         $statement = $connection->prepare('INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)');
         $statement->execute(['2026-09-17-gauge-v1']);
         $statement->execute(['2026-11-02-recognition-details-v2']);
+        $statement->execute([DEVICE_REVIEW_MIGRATION]);
+        if ($statement->rowCount() === 1) {
+            // 旧版只有从复核队列人工归档的记录带此标记。自动归档的异常仍须确认。
+            $backfill = $connection->prepare("UPDATE classified_images SET
+                machine_classification = CASE WHEN reason GLOB 'manual_override:*' THEN 'review' ELSE :archive END,
+                human_decision = CASE WHEN reason GLOB 'manual_override:*' THEN :archive END,
+                reviewed_at = CASE WHEN reason GLOB 'manual_override:*' THEN classified_at END
+                WHERE machine_classification IS NULL AND human_decision IS NULL");
+            $backfill->execute([':archive' => $classification]);
+        }
         $connection->exec('COMMIT');
         return $added;
     } catch (Throwable $error) {
@@ -156,8 +180,8 @@ try {
     control_db();
     $changes = [
         'main' => migrate_main($database_dir . '/audio_camera.db'),
-        'normal' => migrate_classified($database_dir . '/audio_camera_normal.db'),
-        'abnormal' => migrate_classified($database_dir . '/audio_camera_abnormal.db'),
+        'normal' => migrate_classified($database_dir . '/audio_camera_normal.db', 'normal'),
+        'abnormal' => migrate_classified($database_dir . '/audio_camera_abnormal.db', 'abnormal'),
     ];
     echo json_encode(['code' => 'OK', 'message' => '数据库迁移完成', 'added_columns' => $changes], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $error) {

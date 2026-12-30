@@ -1,144 +1,5 @@
 <?php
-/* 管理页面及其 AJAX 操作：查询队列、执行人工确认，并安全清理无引用图片。 */
-require_once __DIR__ . '/recognition_details.php';
-require_once __DIR__ . '/control_store.php';
-function db_paths(string $base): array
-{
-    return [
-        'main' => $base . '/database/audio_camera.db',
-        'normal' => $base . '/database/audio_camera_normal.db',
-        'abnormal' => $base . '/database/audio_camera_abnormal.db',
-    ];
-}
-
-function open_db(string $path): PDO
-{
-    $db = new PDO('sqlite:' . $path);
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $db->exec('PRAGMA busy_timeout = 5000');
-    return $db;
-}
-
-function json_response(string $code, string $message, array $data = [], int $status = 200): void
-{
-    http_response_code($status);
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['code' => $code, 'message' => $message, 'data' => $data], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-function clean_ids($value): array
-{
-    if (!is_array($value)) {
-        return [];
-    }
-    $ids = [];
-    foreach ($value as $id) {
-        $validated = filter_var($id, FILTER_VALIDATE_INT);
-        if ($validated !== false && $validated > 0) {
-            $ids[(int)$validated] = true;
-        }
-    }
-    return array_keys($ids);
-}
-
-function safe_image_path(string $base, $relative): ?string
-{
-    if (safe_local_image_url($relative) === null) return null;
-    $upload_root = realpath($base . '/audio_camera');
-    $resolved = realpath($base . '/' . $relative);
-    if ($upload_root === false || $resolved === false || !str_starts_with($resolved, $upload_root . DIRECTORY_SEPARATOR)) return null;
-    return $resolved;
-}
-
-function image_is_referenced(string $path, array $paths): bool
-{
-    // 记录删除后再检查三套数据库，避免误删仍被其他分类记录引用的图片。
-    $sources = [
-        [$paths['main'], 'device_data'],
-        [$paths['normal'], 'classified_images'],
-        [$paths['abnormal'], 'classified_images'],
-    ];
-    foreach ($sources as [$db_path, $table]) {
-        if (!file_exists($db_path)) {
-            continue;
-        }
-        try {
-            $database = open_db($db_path);
-            $columns = $database->query("PRAGMA table_info($table)")->fetchAll(PDO::FETCH_COLUMN, 1);
-            $where = in_array('annotation_path', $columns, true) ? 'image_path = ? OR annotation_path = ?' : 'image_path = ?';
-            $statement = $database->prepare("SELECT COUNT(*) FROM $table WHERE $where");
-            $statement->execute(in_array('annotation_path', $columns, true) ? [$path, $path] : [$path]);
-            if ((int)$statement->fetchColumn() > 0) {
-                return true;
-            }
-        } catch (Throwable $error) {
-            error_log('图片引用检查失败: ' . $error->getMessage());
-            return true;
-        }
-    }
-    return false;
-}
-
-function manual_review(int $id, string $classification, array $paths): void
-{
-    // 人工结论将 review 记录移入对应归档库；状态条件防止与 Worker 并发冲突。
-    if (!in_array($classification, ['normal', 'abnormal'], true)) {
-        json_response('ERROR', '人工结论无效', [], 400);
-    }
-    $db = open_db($paths['main']);
-    $target = $classification === 'normal' ? $paths['normal'] : $paths['abnormal'];
-    $schema = $classification === 'normal' ? 'normaldb' : 'abnormaldb';
-    try {
-        $db->exec('PRAGMA journal_mode = DELETE');
-        $db->exec('ATTACH DATABASE ' . $db->quote($target) . ' AS ' . $schema);
-        $db->exec("PRAGMA $schema.journal_mode = DELETE");
-        $db->exec('BEGIN IMMEDIATE');
-        $statement = $db->prepare('SELECT * FROM device_data WHERE id = ? AND status = 2');
-        $statement->execute([$id]);
-        $row = $statement->fetch(PDO::FETCH_ASSOC);
-        if (!$row) {
-            throw new OutOfBoundsException('该记录已不在复核队列');
-        }
-        $reason = 'manual_override:' . ($row['reason'] ?: 'human_review');
-        $token = $row['lease_token'] ?: hash('sha256', 'manual:' . $id . ':' . microtime(true));
-        $hash = hash('sha256', $classification . ':' . $token . ':' . $reason);
-        $insert = $db->prepare("INSERT INTO $schema.classified_images
-            (original_id, client_id, upload_time, image_path, confidence, readability, needle_angle,
-             green_interval, model_version, reason, lease_token, result_hash,
-             reason_text, reasons_json, measurement_details_json, dial_background_json, annotation_path, classified_at)
-            VALUES (:original_id, :client_id, :upload_time, :image_path, :confidence, :readability,
-             :needle_angle, :green_interval, :model_version, :reason, :lease_token, :result_hash,
-             :reason_text, :reasons_json, :measurement_details_json, :dial_background_json, :annotation_path, CURRENT_TIMESTAMP)");
-        $insert->execute([
-            ':original_id' => $row['id'], ':client_id' => $row['client_id'],
-            ':upload_time' => $row['upload_time'], ':image_path' => $row['image_path'],
-            ':confidence' => $row['confidence'], ':readability' => $row['readability'],
-            ':needle_angle' => $row['needle_angle'], ':green_interval' => $row['green_interval'],
-            ':model_version' => $row['model_version'], ':reason' => $reason,
-            ':lease_token' => $token, ':result_hash' => $hash,
-            ':reason_text' => '人工确认为' . ($classification === 'normal' ? '正常。' : '异常。') . ' 原识别说明：' . result_reason_text($row),
-            ':reasons_json' => json_encode(array_merge(['manual_override'], json_decode($row['reasons_json'] ?? '[]', true) ?: []), JSON_UNESCAPED_UNICODE),
-            ':measurement_details_json' => $row['measurement_details_json'] ?? null,
-            ':dial_background_json' => $row['dial_background_json'] ?? null,
-            ':annotation_path' => $row['annotation_path'] ?? null,
-        ]);
-        $delete = $db->prepare('DELETE FROM device_data WHERE id = ? AND status = 2');
-        $delete->execute([$id]);
-        if ($delete->rowCount() !== 1) {
-            throw new RuntimeException('复核记录状态已变化');
-        }
-        $db->exec('COMMIT');
-        json_response('OK', $classification === 'normal' ? '已人工确认为正常' : '已人工确认为异常');
-    } catch (Throwable $error) {
-        if ($db->inTransaction()) {
-            $db->exec('ROLLBACK');
-        }
-        error_log('人工复核失败: ' . $error->getMessage());
-        json_response('ERROR', '人工复核失败：记录可能已变化', [], 409);
-    }
-}
-
+require_once __DIR__ . '/review_store.php';
 function delete_records(string $view, array $ids, array $paths): void
 {
     // 先删除数据库记录，再删除已无任何引用的图片文件。
@@ -237,12 +98,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           catch(Throwable $e) {error_log('控制操作失败: '.$e->getMessage());json_response('ERROR','控制操作失败',[],500);}
     }
 
-    if ($action === 'review') {
+    if ($action === 'review' || $action === 'review_abnormal') {
         $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
         if ($id === false || $id <= 0) {
             json_response('ERROR', '复核记录 ID 无效', [], 400);
         }
-        manual_review((int)$id, (string)($_POST['classification'] ?? ''), $paths);
+        manual_review((int)$id, (string)($_POST['classification'] ?? ''), $paths, $action === 'review_abnormal');
     }
     if ($action === 'delete') {
         $ids = clean_ids(json_decode((string)($_POST['ids'] ?? '[]'), true));
@@ -256,9 +117,15 @@ if (!in_array($view, ['pending', 'review', 'normal', 'abnormal'], true)) {
     $view = 'pending';
 }
 $client_id = trim((string)($_GET['client_id'] ?? ''));
+$upload_date = $_GET['upload_date'] ?? '';
+if (!is_string($upload_date) || ($upload_date !== '' &&
+    (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $upload_date, $parts) ||
+     !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])))) {
+    json_response('ERROR', '上传日期无效，请使用 YYYY-MM-DD', [], 400);
+}
+$unconfirmed = $view === 'abnormal' && ($_GET['unconfirmed'] ?? '') === '1';
 $limit = max(1, min((int)($_GET['limit'] ?? 50), 100));
 $page = max(1, (int)($_GET['page'] ?? 1));
-$offset = ($page - 1) * $limit;
 $is_main = in_array($view, ['pending', 'review'], true);
 $current_path = $is_main ? $paths['main'] : $paths[$view];
 $table = $is_main ? 'device_data' : 'classified_images';
@@ -282,10 +149,21 @@ try {
             $conditions[] = 'client_id = :client_id';
             $params[':client_id'] = $client_id;
         }
+        if ($upload_date !== '') {
+            // 直接按设备上报的本地日期范围检索，可用 upload_time 索引，也兼容下划线分隔的旧时间。
+            $conditions[] = 'upload_time >= :day AND upload_time < :tomorrow';
+            $params[':day'] = $upload_date;
+            $params[':tomorrow'] = (new DateTimeImmutable($upload_date, new DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d');
+        }
+        if ($unconfirmed) {
+            $conditions[] = 'human_decision IS NULL';
+        }
         $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
         $count = $db->prepare("SELECT COUNT(*) FROM $table$where");
         $count->execute($params);
         $total = (int)$count->fetchColumn();
+        $page = min($page, max(1, (int)ceil($total / $limit)));
+        $offset = ($page - 1) * $limit;
         $query = $db->prepare("SELECT * FROM $table$where ORDER BY id DESC LIMIT :limit OFFSET :offset");
         foreach ($params as $name => $value) {
             $query->bindValue($name, $value, PDO::PARAM_STR);
@@ -322,8 +200,12 @@ function h($value): string
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
-function status_text(array $row): string
+function status_text(array $row, string $view): string
 {
+    if (!empty($row['human_decision'])) {
+        return $row['human_decision'] === 'normal' ? '人工确认正常' : '人工确认异常';
+    }
+    if ($view === 'abnormal') return '待确认';
     return match ((int)($row['status'] ?? -1)) {
         0 => '待领取', 1 => '检测中', 2 => '待复核', default => '已分类',
     };
@@ -334,7 +216,12 @@ function classification_text($classification): string
     return ['normal' => '正常', 'abnormal' => '异常', 'review' => '待人工复核', 'pending' => '待检测'][$classification] ?? '待检测';
 }
 
+if ($client_id !== '' && !in_array($client_id, $devices, true)) {
+    $devices[] = $client_id;
+}
 $pages = max(1, (int)ceil($total / $limit));
+$filters = ['db' => $view, 'client_id' => $client_id, 'upload_date' => $upload_date, 'limit' => $limit];
+if ($unconfirmed) $filters['unconfirmed'] = 1;
 ?>
 <!doctype html>
 <html lang="zh-CN">
@@ -344,10 +231,50 @@ $pages = max(1, (int)ceil($total / $limit));
 <title>灭火器压力检测管理</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#20252b;font-family:"Microsoft YaHei",Arial,sans-serif}.shell{max-width:1500px;margin:auto;padding:20px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.top h1{font-size:22px;letter-spacing:0;margin:0;word-break:keep-all}.tabs{display:flex;gap:4px;border-bottom:1px solid #ccd2d8;margin-bottom:16px}.tab{border:0;background:transparent;padding:10px 14px;cursor:pointer;color:#56606a}.tab.active{color:#086b46;border-bottom:3px solid #16835d;font-weight:700}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.toolbar select,.toolbar button{height:34px;border:1px solid #bcc5cd;background:#fff;padding:0 10px}.toolbar button{cursor:pointer}.panel{background:#fff;border:1px solid #d9dee3;border-radius:6px;overflow:auto}.summary{padding:12px 14px;border-bottom:1px solid #e1e5e8;color:#59636d}.error{color:#a32323}.table{width:100%;border-collapse:collapse;min-width:1120px}.table th,.table td{border-bottom:1px solid #e5e8eb;padding:9px 10px;text-align:left;vertical-align:middle;font-size:13px}.table th{background:#f7f8f9;color:#46515b}.thumb{display:block;width:96px;height:72px;object-fit:contain;background:#f7f8f9;border:1px solid #d5dadd;cursor:pointer}.result{width:300px;max-width:300px;line-height:18px}.result-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.muted{color:#68727b}.btn{border:1px solid #aeb7bf;background:white;padding:6px 9px;cursor:pointer}.btn.danger{color:#a32323;border-color:#d9abab}.btn.good{color:#086b46;border-color:#8fc4b1}.btn.warn{color:#8a4c00;border-color:#d8b37d}.actions{display:flex;gap:6px;flex-wrap:wrap}.pager{display:flex;justify-content:center;gap:5px;padding:14px}.pager a{padding:6px 9px;border:1px solid #ccd2d8;color:#245c8d;text-decoration:none}.toast{position:fixed;right:20px;bottom:20px;max-width:460px;background:#20252b;color:white;padding:12px 16px;border-radius:5px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}.toast.error{background:#9f2626}.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);align-items:center;justify-content:center;z-index:10}.modal.show{display:flex}.modal img{max-width:92vw;max-height:92vh}.empty{padding:40px;text-align:center;color:#68727b}@media(max-width:700px){.shell{padding:10px}.top{display:block}.top .muted{display:block;margin-top:5px}.tabs{overflow:auto}.tab{white-space:nowrap}}
+.toolbar input[type=date]{height:34px;border:1px solid #bcc5cd;background:#fff;padding:0 8px;color:inherit;font:inherit}
+.toolbar label{display:inline-flex;align-items:center;gap:6px;color:#46515b;font-size:14px}
+.device summary{cursor:pointer;color:#086b46;font-weight:600;overflow-wrap:anywhere}
+.device{min-width:95px;max-width:245px}
+.device div{margin-top:6px;font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.actions .btn,.status{white-space:nowrap}
+.status.pending{color:#8a4c00;font-weight:bold}
+.btn:disabled{cursor:default;opacity:.55}
+/* Keep the controls in normal flow while only the list scrolls. */
+.shell{height:100vh;height:100dvh;display:flex;flex-direction:column}
+.dashboard-head{position:sticky;top:0;z-index:3;flex:none;background:#f3f5f7}
+.panel{min-height:0;overflow:auto;scroll-padding-top:48px;overscroll-behavior:contain}
+.table{border-collapse:separate;border-spacing:0}
+.table thead th{position:sticky;top:0;z-index:1;box-shadow:0 1px 0 #d9dee3;white-space:nowrap}
+.toast{z-index:12}
+.toolbar select{max-width:100%}
+@media(max-width:700px),(max-height:600px){
+ .shell{padding:8px}
+ .top,.tabs,.toolbar{margin-bottom:6px}
+ .top h1{font-size:18px}
+ .top .muted{display:none}
+ .tab{padding:7px 10px;white-space:nowrap}
+ .toolbar,.tabs{flex-wrap:nowrap;overflow-x:auto}
+ .toolbar>*{flex:none;white-space:nowrap}
+ .toolbar select{max-width:55vw}
+ .summary{font-size:13px;padding:8px}
+}
+@media(max-width:700px) and (min-height:601px){
+ .toolbar{flex-wrap:wrap}
+ #detection-status{order:1;font-size:13px;white-space:normal;max-width:100%}
+ .toolbar button{padding:0 7px}
+ form.toolbar select[name=client_id]{max-width:100%}
+}
+@media(max-height:360px){
+ .shell{padding:3px 6px}
+ .top,.tabs,.toolbar{margin-bottom:3px}
+ .tab{padding:3px 8px}
+ .top h1{font-size:16px}
+}
 </style>
 </head>
 <body>
 <main class="shell">
+<header class="dashboard-head">
 <div class="top"><h1>灭火器压力检测管理</h1><span class="muted">对照原图、标注结果和原因进行复核</span></div>
 <div class="toolbar" aria-label="检测控制">
 <button type="button" class="btn good" id="detection-start" onclick="setDetection(true)">开始检测</button>
@@ -362,22 +289,36 @@ $pages = max(1, (int)ceil($total / $limit));
 </nav>
 <form class="toolbar" method="get">
 <input type="hidden" name="db" value="<?= h($view) ?>">
-<select name="client_id"><option value="">全部设备</option><?php foreach ($devices as $device): ?><option value="<?= h($device) ?>" <?= $client_id === $device ? 'selected' : '' ?>><?= h($device) ?></option><?php endforeach; ?></select>
-<select name="limit"><?php foreach ([20,50,100] as $size): ?><option value="<?= $size ?>" <?= $limit === $size ? 'selected' : '' ?>>每页 <?= $size ?> 条</option><?php endforeach; ?></select>
-<button type="submit">筛选</button><button type="button" onclick="location.reload()">刷新</button>
+<select name="client_id" aria-label="设备号"><option value="">全部设备</option><?php foreach ($devices as $device): ?><option value="<?= h($device) ?>" <?= $client_id === $device ? 'selected' : '' ?>><?= h($device) ?></option><?php endforeach; ?></select>
+<label>上传日期 <input type="date" name="upload_date" value="<?= h($upload_date) ?>"></label>
+<?php if ($view === 'abnormal'): ?>
+<label><input type="checkbox" name="unconfirmed" value="1" <?= $unconfirmed ? 'checked' : '' ?>>仅待确认</label>
+<?php endif; ?>
+<select name="limit" aria-label="每页条数"><?php foreach ([20,50,100] as $size): ?><option value="<?= $size ?>" <?= $limit === $size ? 'selected' : '' ?>>每页 <?= $size ?> 条</option><?php endforeach; ?></select>
+<button type="submit">筛选</button>
+<button type="button" onclick="location.href='?db=<?= $view ?>&amp;limit=<?= $limit ?>'">清除筛选</button><button type="button" onclick="location.reload()">刷新</button>
 <?php if ($rows): ?><button type="button" class="btn danger" onclick="deleteSelected()">删除选中</button><?php endif; ?>
 </form>
-<section class="panel">
+</header>
+<section class="panel" aria-label="检测记录" tabindex="0">
 <div class="summary"><strong><?= h($title) ?></strong>，共 <?= $total ?> 条，第 <?= $page ?> / <?= $pages ?> 页<?php if ($error): ?> <span class="error"><?= h($error) ?></span><?php endif; ?></div>
 <?php if (!$rows): ?><div class="empty">暂无数据</div><?php else: ?>
-<table class="table"><thead><tr><th><input id="all" type="checkbox" onchange="toggleAll(this.checked)"></th><th>设备</th><th>上传时间</th><th>原图</th><th>识别结果图</th><th>状态</th><th>识别详情与原因</th><th>操作</th></tr></thead><tbody>
+<table class="table"><thead><tr><th><input id="all" type="checkbox" onchange="toggleAll(this.checked)"></th><th>设备号 (client_id)</th><th>上传时间</th><th>原图</th><th>识别结果图</th><th>状态</th><th>识别详情与原因</th><th>操作</th></tr></thead><tbody>
 <?php foreach ($rows as $row): ?>
-<tr><td><input class="row" type="checkbox" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['client_id']) ?></td><td><?= h($row['upload_time']) ?></td>
+<tr><td><input class="row" type="checkbox" value="<?= (int)$row['id'] ?>"></td><td>
+<details class="device">
+<summary title="点击查看 IMEI 和 ICCID"><?= h($row['client_id']) ?></summary>
+<div>IMEI　<?= h($row['imei'] ?? '未上报') ?><br>ICCID　<?= h($row['iccid'] ?? '未上报') ?></div>
+</details></td><td><?= h($row['upload_time']) ?></td>
 <td><?php $original_url = safe_local_image_url($row['image_path'] ?? null); if ($original_url !== null): ?><img class="thumb" src="<?= h($original_url) ?>" onclick="preview(this.src)" alt="压力表原图" loading="lazy"><?php else: ?><span class="muted">无原图</span><?php endif; ?></td>
 <td><?php $annotation_url = safe_local_image_url($row['annotation_path'] ?? null); if ($annotation_url !== null): ?><img class="thumb" src="<?= h($annotation_url) ?>" onclick="preview(this.src)" alt="表盘、绿色范围与指针标注图" loading="lazy"><?php else: ?><span class="muted">未生成／旧记录</span><?php endif; ?></td>
-<td><?= h(status_text($row)) ?></td>
+<?php $awaiting = $view === 'abnormal' && empty($row['human_decision']); ?>
+<td class="status <?= $awaiting ? 'pending' : '' ?>"><?= h(status_text($row, $view)) ?></td>
 <td class="result"><?php $classification = $row['classification'] ?? $view; ?>
-<div class="result-line"><strong><?= h(classification_text($classification)) ?></strong></div>
+<div class="result-line"><strong><?= $awaiting ? '机器判定异常' : h(classification_text($classification)) ?></strong>
+<?php if (($row['machine_classification'] ?? '') === 'abnormal' && $view === 'normal'): ?>
+<span class="muted">（机器原判异常）</span>
+<?php endif; ?></div>
 <?php if (in_array($classification, ['normal', 'abnormal', 'review'], true)): ?>
 <div class="result-line" title="绿区与有效指针的 YOLO 检测分数取较小值，不代表分类正确率">置信度 <?= ($row['confidence'] ?? null) !== null ? h(number_format((float)$row['confidence'], 3)) : '—' ?></div>
 <?php $ribbon_version = str_starts_with((string)($row['model_version'] ?? ''), 'color-zone-ribbon-');
@@ -389,12 +330,24 @@ $ribbon_details = json_decode((string)($row['measurement_details_json'] ?? '{}')
 <?php else: ?>
 <div class="result-line">指针 <?= ($row['needle_angle'] ?? null) !== null ? h(number_format((float)$row['needle_angle'], 1)) . '°' : '未识别' ?>，绿区 <?= h($row['green_interval'] ?? '[]（未识别）') ?></div>
 <?php endif; ?>
-<?php if (in_array($classification, ['abnormal', 'review'], true)): ?><div class="result-line" title="<?= h(result_reason_text($row)) ?>">原因：<?= h(brief_result_reason($row)) ?></div><?php endif; ?>
+<?php if (in_array($classification, ['abnormal', 'review'], true) || ($row['machine_classification'] ?? '') === 'abnormal'): ?><div class="result-line" title="<?= h(result_reason_text($row)) ?>"><?= $view === 'normal' ? '原判依据' : '原因' ?>：<?= h(brief_result_reason($row)) ?></div><?php endif; ?>
 <?php endif; ?></td>
-<td><div class="actions"><?php if ($view === 'review'): ?><button class="btn good" onclick="review(<?= (int)$row['id'] ?>,'normal')">确认正常</button><button class="btn warn" onclick="review(<?= (int)$row['id'] ?>,'abnormal')">确认异常</button><?php endif; ?><button class="btn danger" onclick="removeRows([<?= (int)$row['id'] ?>])">删除</button></div></td></tr>
+<td><div class="actions">
+<?php if ($view === 'review'): ?>
+<button class="btn good" onclick="review(this,<?= (int)$row['id'] ?>,'normal')">确认正常</button>
+<button class="btn warn" onclick="review(this,<?= (int)$row['id'] ?>,'abnormal')">确认异常</button>
+<?php elseif ($awaiting): ?>
+<button class="btn warn" onclick="review(this,<?= (int)$row['id'] ?>,'abnormal')">是，确认异常</button>
+<button class="btn good" onclick="review(this,<?= (int)$row['id'] ?>,'normal')">否，转为正常</button>
+<?php endif; ?>
+<button class="btn danger" onclick="removeRows([<?= (int)$row['id'] ?>])">删除</button>
+</div></td></tr>
 <?php endforeach; ?>
 </tbody></table>
-<div class="pager"><?php if ($page > 1): ?><a href="?db=<?= h($view) ?>&client_id=<?= urlencode($client_id) ?>&limit=<?= $limit ?>&page=<?= $page-1 ?>">上一页</a><?php endif; ?><?php if ($page < $pages): ?><a href="?db=<?= h($view) ?>&client_id=<?= urlencode($client_id) ?>&limit=<?= $limit ?>&page=<?= $page+1 ?>">下一页</a><?php endif; ?></div>
+<div class="pager">
+<?php if ($page > 1): ?><a href="?<?= h(http_build_query($filters + ['page' => $page-1])) ?>">上一页</a><?php endif; ?>
+<?php if ($page < $pages): ?><a href="?<?= h(http_build_query($filters + ['page' => $page+1])) ?>">下一页</a><?php endif; ?>
+</div>
 <?php endif; ?>
 </section>
 </main>
@@ -404,7 +357,7 @@ $ribbon_details = json_decode((string)($row['measurement_details_json'] ?? '{}')
 <form id="device-config-form" onsubmit="event.preventDefault();saveDeviceConfig()">
 <label style="display:block;margin:12px 0">原来的 client_id <input id="config-old" name="old_client_id" required maxlength="64" pattern="[A-Za-z0-9_-]+" style="width:100%;padding:8px"></label>
 <label style="display:block;margin:12px 0">新的 client_id <input id="config-new" name="new_client_id" required maxlength="64" pattern="[A-Za-z0-9_-]+" style="width:100%;padding:8px"></label>
-<label style="display:block;margin:12px 0">新的服务器地址 <input id="config-url" name="server_url" required maxlength="180" placeholder="http://118.31.169.196/audio_camera2.php" style="width:100%;padding:8px"></label>
+<label style="display:block;margin:12px 0">新的服务器地址 <input id="config-url" name="server_url" required maxlength="180" placeholder="http://camera.example.com/audio_camera2.php" style="width:100%;padding:8px"></label>
 <p class="muted">支持HTTP域名或IPv4地址、80端口；只填服务器地址时自动补 /audio_camera2.php。旧固件需先升级才支持改址。</p>
 <button type="submit" class="btn good" id="config-confirm">确认</button>
 <button type="button" class="btn danger" id="config-delete" onclick="deleteDeviceConfig()">删除当前指令／清空</button>
@@ -415,13 +368,31 @@ $ribbon_details = json_decode((string)($row['measurement_details_json'] ?? '{}')
 <div id="modal" class="modal" onclick="this.classList.remove('show')"><img id="large" alt="压力表大图"></div><div id="toast" class="toast"></div>
 <script>
 const currentView=<?= json_encode($view) ?>;
-function switchView(view){location.href='?db='+encodeURIComponent(view)+'&limit=<?= $limit ?>'}
+function switchView(view){
+    const url=new URL(location.href);
+    url.searchParams.set('db',view);
+    url.searchParams.delete('page');
+    url.searchParams.delete('unconfirmed');
+    location.href=url.href;
+}
 function toggleAll(checked){document.querySelectorAll('.row').forEach(item=>item.checked=checked)}
 function selected(){return [...document.querySelectorAll('.row:checked')].map(item=>Number(item.value))}
 function notice(message,error=false){const el=document.getElementById('toast');el.textContent=message;el.classList.toggle('error',error);el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600)}
 function preview(src){document.getElementById('large').src=src;document.getElementById('modal').classList.add('show')}
 async function post(data){const body=new FormData();Object.entries(data).forEach(([key,value])=>body.append(key,typeof value==='string'?value:JSON.stringify(value)));const response=await fetch(location.href,{method:'POST',body});const payload=await response.json();if(!response.ok||payload.code!=='OK')throw new Error(payload.message||'操作失败');return payload}
-async function review(id,classification){try{const payload=await post({action:'review',id:String(id),classification});notice(payload.message);setTimeout(()=>location.reload(),700)}catch(error){notice(error.message,true)}}
+async function review(button,id,classification){
+    const action=currentView==='abnormal'?'review_abnormal':'review';
+    const buttons=button.parentElement.querySelectorAll('button');
+    buttons.forEach(item=>item.disabled=true);
+    try{
+        const payload=await post({action,id:String(id),classification});
+        notice(payload.message);
+        setTimeout(()=>location.reload(),700);
+    }catch(error){
+        buttons.forEach(item=>item.disabled=false);
+        notice(error.message,true);
+    }
+}
 function deleteSelected(){const ids=selected();if(!ids.length){notice('请先选择记录',true);return}removeRows(ids)}
 async function removeRows(ids){if(!confirm('确定删除记录，并清理不再被引用的图片吗？'))return;try{const payload=await post({action:'delete',db_type:currentView,ids});notice(payload.message);setTimeout(()=>location.reload(),700)}catch(error){notice(error.message,true)}}
 

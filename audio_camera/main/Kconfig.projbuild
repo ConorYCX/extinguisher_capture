@@ -1,3 +1,4 @@
+# 本文件定义菜单中的模组、授时和图像参数。设备号、上传地址与 WiFi 开关仍由源码设置。
 menu "4G Modem Example Config"
 
     config EXAMPLE_ENABLE_WEB_ROUTER
@@ -85,7 +86,7 @@ endmenu
 menu "Camera upload"
     config CAMERA_TIME_HTTP_HOST
         string "Primary HTTP time server (host or IPv4, port 80)"
-        default "118.31.169.196"
+        default ""
         help
             Cross-check the modem clock using HEAD / and the server Date in GMT.
             A known, advancing modem clock can be used if HTTP time is unavailable.

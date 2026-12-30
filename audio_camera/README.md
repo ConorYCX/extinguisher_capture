@@ -1,54 +1,66 @@
-# 摄像头固件（ESP32-S3）
+# 📷 Firecode · 压力表相机
 
-设备拍照上传服务器，当前仅使用4G，支持网络授时、自适应曝光补光、休眠，以及服务器远程修改client_id和上传地址。
+**v5.0 · ESP32-S3 · ESP-IDF 4.4.7 · 4G / Wi-Fi**
 
-## Wi-Fi设置：只改 main/wifi.h
+定时或由 GPIO18 低电平唤醒，联网授时后拍摄压力表。设备自动调整补光，选出一张 JPEG 上传，收到服务器回执后断电深睡。
 
-```c
-#define CAMERA_WIFI_ENABLE 0
-#define CAMERA_WIFI_SSID "你的2.4GHz网络名称"
-#define CAMERA_WIFI_PASSWORD "你的Wi-Fi密码"
-#define CAMERA_WIFI_CONNECT_TIMEOUT_SECONDS 20
-```
+[快速开始](#快速开始) · [串口自检](#串口自检) · [配置模板](main/device_local.example.h) · [故障排查](tests/modem_host/README.md)
 
-- `CAMERA_WIFI_ENABLE=1`：先连接Wi-Fi，连接或授时失败则关闭Wi-Fi、切换4G；上传传输失败也可回退4G。
-- `CAMERA_WIFI_ENABLE=0`：跳过Wi-Fi连接和等待，直接初始化4G。需要可用SIM卡和蜂窝网络。
-- 超时范围5～60秒，默认20秒。仅支持2.4GHz，使用DHCP，不提供设备热点。
-- 当前默认关闭Wi-Fi。4G入网失败后按错误间隔休眠，下次唤醒继续使用4G。修改设置后重新编译并烧录才生效。
+固件版本由 [version.txt](version.txt) 唯一指定。仅在准备推送新版本时修改，日常构建、测试和烧录保持不变。串口启动日志中的 `App version` 显示发布版本，ELF 摘要区分同版本的不同构建。
 
-`wifi.h`是唯一的Wi-Fi设置入口。`demo.c`将这些设置交给网络模块。
+## 快速开始
 
-## 编译、烧录与串口
-
-当前Windows脚本使用 `C:/idf_audio_camera` 中的ESP-IDF 4.4工具链。在firecode项目根目录运行：
+Windows 下使用 PowerShell。先核对 [编译脚本](build_upload.ps1) 与 [烧录脚本](flash_firmware.ps1) 的 ESP-IDF 工具链路径。离线测试还需要 MSVC，串口工具需要 pyserial。
 
 ```powershell
-& '.\audio_camera\build_upload.ps1'
-& '.\audio_camera\flash_firmware.ps1' -Port COM3
-python '.\audio_camera\device_monitor.py' --port COM3 --seconds 120 --log '.\audio_camera\build\device-monitor.log'
+if (!(Test-Path main/device_local.h)) {
+    Copy-Item main/device_local.example.h main/device_local.h
+}
 ```
 
-编译输出 `build/audioCamera.bin`；烧录脚本读取本轮生成的 `build/flash_args`，同时使用正确的Bootloader、分区表和应用，避免手动混用旧偏移或Flash频率。先确认实际串口，编译不会自动烧录。
+编辑 `main/device_local.h`，再运行下方命令。该文件由 Git 忽略，请勿提交真实凭据、固件或串口日志。
 
-通用ESP-IDF终端也可进入本目录执行 `idf.py build`，再用 `idf.py -p COM3 flash monitor`。Flash保留当前DIO/20MHz、8MB和自定义分区；PSRAM保留八线40MHz。
-
-## 实现与参数
-
-| 文件 | 职责 |
+| 配置 | 填写方法 |
 | --- | --- |
-| `main/main.c` | NVS、网络基础设施和应用任务启动 |
-| `main/demo.c` | 拍照上传流程、休眠、原有硬件控制 |
-| `main/wifi.h`、`main/wifi.c` | 用户Wi-Fi设置及STA连接／关闭 |
-| `main/camera_network.c` | Wi-Fi／4G选择、回退、授时与HTTP传输分发 |
-| `main/modem_start.c`、`modem_clock.c`、`modem_http.c` | 4G启动与入网、真实时间、原生HTTP传输 |
-| `main/camera_image.c` | 自动曝光、增益、白平衡与PWM补光，保存并上传实际选中的JPEG |
-| `main/upload_response.c`、`remote_config.c` | 上传确认、远程配置校验、NVS保存与回执 |
-| `main/gy_gpio.c` | GPIO辅助控制 |
+| `CAMERA_UPLOAD_CLIENT_ID` | 1–64 位字母、数字、下划线或连字符。留空先用 IMEI，再用 MAC |
+| `CAMERA_DEFAULT_SERVER` | 完整上传地址，如 `http://camera.example.com/audio_camera2.php` |
+| `CAMERA_TIME_HOST` | 授时主机名或 IPv4。menuconfig 非空主授时地址优先 |
+| `CAMERA_WIFI_ENABLE` | 默认 0，仅用 4G。设为 1 时填写 SSID 和密码，Wi-Fi 失败后转 4G |
+| `CAMERA_REPLY_KEY` | 留空兼容旧站点。启用方法见下方 |
 
-图像设置在 `idf.py menuconfig → Camera image`，包括增强开关、亮度、曝光目标和预热帧数。补光GPIO46；曝光上限和增益上限位于camera_image.c。程序选取图片的启发式评分用于拍摄选图，与服务器识别置信度不是同一指标。
+```powershell
+.\check_4g.cmd --test
+.\build_upload.ps1
+```
 
-上传默认ID在 `main/demo.c` 的 `CAMERA_UPLOAD_CLIENT_ID`，默认上传URL同样在demo.c，使用支持远程配置的 `audio_camera2.php`；授时服务器在 `menuconfig → Camera upload`。修改默认ID并重新编译烧录，会覆盖当前有效ID并清理旧待回执；默认ID不变时，保留服务器已设置的ID。修改ID保留当前上传URL，默认URL变化不覆盖已保存的服务器地址。服务器返回的休眠间隔单位为分钟。
+> [!IMPORTANT]
+> **完整烧录会恢复编译时的设备号和服务器地址，并在重启后拍照上传。** 确认目标板、配置及串口，再执行 `.\flash_firmware.ps1 -Port COM3`。下文的 COM3 只是示例。
 
-网络正常路径：唤醒 → Wi-Fi或4G → 真实授时 → 拍照 → 上传前再次检查网络和时间 → 上传确认 → 关闭摄像头／补光／网络 → 深睡。没有有效网络时间时取消上传，按错误间隔休眠。
+## 串口自检
 
-设备改址的部署要求、回执恢复和验证方法见 [REMOTE_CONFIG.md](REMOTE_CONFIG.md)。
+双击 `check_4g.cmd` 可打开菜单。也可在项目根目录直接运行下列命令。
+
+| 想检查什么 | 命令 | 通过标志 |
+| --- | --- | --- |
+| 📡 入网、授时和上传端口 | `.\check_4g.cmd --port COM3 --repair` | `CELLULAR_CHECK_PASS` |
+| 📸 取回本地照片 | `.\check_4g.cmd --port COM3 --photo` | 在 `build/` 生成完整 JPEG |
+| 👀 监听下次自然唤醒 | `.\check_4g.cmd --port COM3 --seconds 1200` | 收图回执和休眠日志 |
+| ☁️ 复位并真实上传 | `.\check_4g.cmd --port COM3 --reset` | `UPLOAD_CONFIRMED` 后出现 `Deep sleep for` |
+
+维护命令会复位设备。冷启动握手窗口为 3 秒，旧固件或握手失败可能进入正常上传。端口连通不能证明服务器已经收图。日志提示固件不匹配时，先核对板上 ELF 摘要与本地构建。
+
+## 🔧 代码导航
+
+| 目录 | 主要职责 |
+| --- | --- |
+| [main.c](main/main.c) · [demo.c](main/demo.c) | 供电、唤醒、拍照、上传和休眠 |
+| [imaging](main/imaging/) | 取帧、曝光、补光和表盘评分 |
+| [network](main/network/) | ML307、EC800E、Wi-Fi、授时与 HTTP 重传 |
+| [protocol](main/protocol/) | 收图确认、回包认证、远程配置与回执 |
+| [components](components/) · [tests](tests/modem_host/) | 驱动与依赖、模拟串口和离线回归 |
+
+## 🔐 运行边界
+
+- 取帧共用 20 秒预算。弱网恢复按启动后 360 秒软预算限制，420 秒独立定时器兜底。超时复位后先休眠 30 分钟。GPIO18 持续低电平会反复唤醒。
+- 先在 PHP-FPM 设置 `FIRECODE_REPLY_KEY`，再将同一 64 位小写十六进制字符串配置到设备。改址前须配置新旧两个站点。验签失败时拒绝回包，日志显示 `REPLY_AUTH_FAILED`。HMAC 仅验证回包，HTTP 图像未加密。
+- 设备号和地址保存在 NVS，正常唤醒沿用。遇到 NVS 错误先备份，避免直接擦除设备身份。

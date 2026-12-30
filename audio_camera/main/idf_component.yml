@@ -1,3 +1,4 @@
+# 组件依赖声明。此处限制 ESP-IDF 最低版本，实际编译使用工程配置的本地工具链。
 dependencies:
   idf:
     version: ">=4.1.0"

@@ -9,6 +9,7 @@ import numpy as np
 import requests
 
 from .reader import GaugeReader
+from .paired import make_reader
 from .schemas import GaugeResult
 
 
@@ -19,7 +20,7 @@ _READER_LOCK = RLock()
 def _reader() -> GaugeReader:
     global _READER
     if _READER is None:
-        _READER = GaugeReader()
+        _READER = make_reader()
     return _READER
 
 

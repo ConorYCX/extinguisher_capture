@@ -1,0 +1,10 @@
+/audio_camera/main/device_local.h
+/ecs/web/database/
+/ecs/web/logs/
+/ecs/web/audio_camera/
+/ecs/worker/php/logs/
+/releases/
+/outputs/
+__pycache__/
+*.pyc
+*.env

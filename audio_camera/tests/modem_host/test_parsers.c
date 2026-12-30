@@ -10,6 +10,11 @@
 time_t camera_test_time(time_t *out) { if(out)*out=0; return 0; }
 int main(void) {
     camera_clock_regression_checks();
+    int stat, type, cause;
+    assert(camera_at_registration("+CEREG: 3,0\r\n",&stat,&type,&cause) && stat==0);
+    assert(camera_at_registration("+CEREG: 3\r\n",&stat,&type,&cause) && stat==3);
+    assert(camera_at_registration("+CEREG: 3,\"1234\",\"12345678\",7,0,15\r\n",&stat,&type,&cause));
+    assert(stat==3 && type==0 && cause==15);
     assert(camera_at_result("\r\nO")==CAMERA_AT_PENDING);
     assert(camera_at_result("\r\nOK")==CAMERA_AT_PENDING);
     assert(camera_at_result("\r\nOK\r\n")==CAMERA_AT_OK);
@@ -28,6 +33,10 @@ int main(void) {
     assert(!camera_at_identifier("\r\nERROR\r\n",NULL,5,65,false,out,sizeof(out)));
     assert(!camera_at_identifier("\r\n+UNRELATED: 123456789012345\r\nOK\r\n","+GSN:",15,15,true,out,sizeof(out)));
     assert(camera_at_identifier("\r\n+ICCID:\"8986001234567890123F\"\r\nOK\r\n","+ICCID:",18,22,true,out,sizeof(out)));
+    assert(camera_at_identifier("+ICCID: 898604D7152680000001\r\n","+ICCID:",18,22,true,out,sizeof(out)));
+    assert(!strcmp(out,"898604D7152680000001"));
+    assert(!camera_at_identifier("+ICCID: 898604Z7152680000001\r\n","+ICCID:",18,22,true,out,sizeof(out)));
+    assert(!camera_at_identifier("+GSN: 12345678901234D\r\n","+GSN:",15,15,true,out,sizeof(out)));
     assert(!camera_at_identifier(complete,"+GSN:",15,15,true,out,5));
     assert(camera_at_model("AT+CGMR\r\n+CGMR: \"ML307C-DC-CN-MBRH0S00\"\r\nOK\r\n",out,sizeof(out)));
     assert(!strcmp(out,"ML307C-DC-CN-MBRH0S00"));

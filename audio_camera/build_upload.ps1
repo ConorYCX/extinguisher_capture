@@ -1,4 +1,8 @@
 $ErrorActionPreference = 'Stop'
+$localHeader = Join-Path $PSScriptRoot 'main/device_local.h'
+if (!(Test-Path -LiteralPath $localHeader) -or (Select-String -LiteralPath $localHeader -SimpleMatch 'example.invalid' -Quiet)) {
+    throw 'Copy main/device_local.example.h to main/device_local.h and configure your upload URL first.'
+}
 $env:IDF_PATH = 'C:/idf_audio_camera/esp-idf'
 $env:IDF_TOOLS_PATH = 'C:/idf_audio_camera/tools'
 $env:IDF_PYTHON_ENV_PATH = 'C:/idf_audio_camera/tools/python_env/idf4.4_py3.8_env'

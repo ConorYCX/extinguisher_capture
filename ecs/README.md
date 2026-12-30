@@ -1,71 +1,58 @@
-# ECS发布与部署
+# ☁️ Firecode · 压力表识别服务
 
-识别模型版本为 `gauge-route1-v3.0.0`，本次服务器修正包版本为 `gauge-route1-v3.0.1`。
+**v5.1.1 · PHP 8.0+ · SQLite · Python 3.10+ · CPU 推理**
 
-## 宝塔终端／SSH安装
+设备上传照片后，PHP 保存原图并加入队列。Worker 定位色区、拟合指针，巡检人员在管理页核对原图与标注。暂停识别期间仍可收图。
 
-以下示例站点为 `/www/wwwroot/118.31.169.196`、PHP8.2、Worker为 `/opt/firecode-worker`。如实际路径不同，先改对应变量。Python需要3.10或更高，并具备venv。
+[🚀 安装与升级](docs/DEPLOY.md) · [📷 设备协议](docs/DEVICE_CONFIG.md) · [📱 小程序 API](docs/MINI_API.md) · [🧠 模型与权重](docs/MODELS.md) · [🔎 判读规则](docs/WORKFLOW.md)
 
-```bash
-cd /root
-sha256sum -c firecode-ecs-gauge-route1-v3.0.1.tar.gz.sha256
-FIRECODE_STAGE=$(mktemp -d /root/firecode-route1.XXXXXX)
-tar -xzf firecode-ecs-gauge-route1-v3.0.1.tar.gz -C "$FIRECODE_STAGE"
-cd "$FIRECODE_STAGE"
-bash -n scripts/install.sh
-bash -n scripts/preflight.sh
-sha256sum -c manifest.sha256
-PHP_BIN=/www/server/php/82/bin/php bash scripts/preflight.sh /www/wwwroot/118.31.169.196
-WEB_ROOT=/www/wwwroot/118.31.169.196 \
-WORKER_ROOT=/opt/firecode-worker SERVICE_USER=www \
-PHP_BIN=/www/server/php/82/bin/php PYTHON_BIN=python3 \
-FIRECODE_SERVER_URL=http://127.0.0.1 bash scripts/install.sh
-systemctl status firecode-worker --no-pager -l
-journalctl -u firecode-worker -n 100 --no-pager
+## 🚀 快速开始
+
+1. 按[部署指南](docs/DEPLOY.md)校验发布包，设置站点目录和主机名。PHP CLI 和站点 PHP-FPM 都需启用 PDO SQLite。
+2. 在解压目录执行 `bash scripts/preflight.sh "$WEB_ROOT"`，核对 PHP 路径、扩展、脚本语法和 Python 环境。通过后再执行 `bash scripts/install.sh`，保存脚本输出的备份路径。
+3. 打开 `/view_data2.php`，恢复检测。按设备号和上传日期找到一张新照片，检查原图、标注和判定原因。点击设备号可展开 IMEI 与 ICCID。
+
+> [!TIP]
+> 宝塔只安装一个 PHP 版本时自动识别。若安装了多个版本，按站点设置指定路径，例如 `export PHP_BIN=/www/server/php/80/bin/php`。执行 `unset PHP_BIN` 可清除之前设置的错误路径。
+
+## 🔎 巡检流程
+
+```mermaid
+flowchart LR
+    D[摄像头] --> U[PHP 上传接口]
+    U --> Q[(SQLite 待检测队列)]
+    Q --> W[Python Worker]
+    W --> N[正常]
+    W --> R[待复核]
+    W --> A[异常待确认]
+    R --> H[人工判读]
+    A --> H
+    H --> N
+    H --> F[已确认异常]
 ```
 
-压缩包顶层直接是web、worker、scripts等目录。安装脚本自动备份原PHP、vision、weight、Worker脚本、服务配置和SQLite快照到 `/root/firecode-backup.XXXXXX`，随后复制9个PHP、替换Worker代码和权重、迁移数据库、安装依赖、启动服务。安装日志会打印实际备份路径。
+当前采用 v3 三色和单指针模型，通过亮线与成对边缘拟合针轴。系统判断针段与色区的位置关系，不输出压力数值。
 
-如本轮仅在宝塔上传了文件，也应运行包内 `scripts/install.sh`。
+| 在哪里看 | 什么时候进入 | 操作 |
+| --- | --- | --- |
+| 待复核 | 缺框、指针拟合失败、色区冲突或边界不清 | 对照原图与针轴，选正常或异常 |
+| 异常 → 仅待确认 | 模型判定指针在绿区外 | 点“是”确认异常，点“否”转回正常 |
 
-## 配置与核验
+**停止检测**会让当前图片处理完后暂停领取。**开始检测**恢复队列。若系统服务已停，请先按[排障步骤](docs/DEPLOY.md#常见问题)恢复 Worker。
 
-升级会保留已有 `/etc/default/firecode-worker`。确认该文件的 `FIRECODE_SERVER_URL` 能从本机访问同一个站点，例如 `http://127.0.0.1`；修改后执行：
+## 🧰 项目结构
 
-```bash
-cat /etc/default/firecode-worker
-curl -fsS 'http://127.0.0.1/view_data2.php?action=control_status'
-cd /opt/firecode-worker
-runuser -u www -- .venv/bin/python -B - <<'PY'
-from vision.reader import GaugeReader
-r=GaugeReader(device='cpu')
-r._load_yolo(); r._load_needle()
-print('版本:',r.version,'路线:',r.mode,'指针门槛:',r.config['needle']['confidence'])
-print('色区:',r.weights,'指针:',r.needle_weights)
-PY
-systemctl restart firecode-worker
-journalctl -u firecode-worker -f
-```
+| 路径 | 用途 |
+| --- | --- |
+| [web](web/) | 上传、队列、管理页、复核事务及小程序接口 |
+| [worker/php/detect.py](worker/php/detect.py) | 领取图片、调用识别器、提交结果 |
+| [worker/vision](worker/vision/) | 全图检测、指针拟合、几何判定和标注图 |
+| [worker/weight](worker/weight/) | 当前方案使用的模型和校验清单 |
+| [scripts](scripts/) · [systemd](systemd/) · [nginx](nginx/) | 环境预检、安装脚本、服务单元和站点配置示例 |
+| [VERSION](VERSION) · [manifest.sha256](manifest.sha256) | 发布版本和文件完整性校验 |
 
-若127.0.0.1返回Nginx 404，先执行 `curl -i -H 'Host: 118.31.169.196' http://127.0.0.1/worker_control.php`。返回code=OK则表示需要Host才能选中宝塔站点。在 `/etc/default/firecode-worker` 中设置两行：
+## 🔐 设备与数据
 
-```ini
-FIRECODE_SERVER_URL=http://127.0.0.1
-FIRECODE_SERVER_HOST=118.31.169.196
-```
+同图同时间重传只入队一次，同秒不同照片分别保存。旧设备仍可上传。可选签名验证服务器回包，HTTP 上传仍为明文。
 
-重启Worker使其生效。URL决定本机回环连接，Host决定选择哪个虚拟站点，保留控制接口的回环限制。此功能要求使用当前修订的php/detect.py，旧已上传包需同步更新该文件。数据库迁移可重复执行：
-
-```bash
-runuser -u www -- /www/server/php/82/bin/php /www/wwwroot/118.31.169.196/migrate_db.php
-```
-
-网页打开 `/view_data2.php`：顶部开始／停止控制队列，当前正在识别的一张会完成后暂停；开始按钮恢复队列，要求systemd服务本身在运行。原图和结果图同高，异常或复核附简要原因。旧记录不会自动重新检测。
-
-9个PHP为 `audio_camera2.php`、`get_pending_images.php`、`recognition_details.php`、`classify_batch.php`、`migrate_db.php`、`view_data2.php`、`control_store.php`、`worker_control.php`、`device_config_ack.php`。
-
-Nginx设置 `client_max_body_size 16m;`，PHP `post_max_size`至少16M，启用PDO SQLite；合并 `nginx/firecode-security.conf.example` 到站点配置并先检查再重载。`www`需要读取vision和weight、写入database、logs和audio_camera/results。依赖使用headless OpenCV避免libGL.so.1错误，不依赖CUDA。
-
-## 设备改址与回退
-
-设备改址需要同时升级 `firecode/audio_camera` 固件。填写待发配置后服务器保存，原ID上传时下发，设备NVS保存并回执后弹窗自动清除。发送前可删除取消；已下发无法撤回。地址当前支持HTTP80，与原生4G传输一致。详见 `DEVICE_CONFIG.md`。
+训练集、旧版权重、服务器密钥和运行数据库均不随包发布。小程序通过业务后端调用 [HTTP API](docs/MINI_API.md)，设备上传及改址继续使用[设备协议](docs/DEVICE_CONFIG.md)。

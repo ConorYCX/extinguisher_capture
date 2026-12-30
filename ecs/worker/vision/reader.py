@@ -13,6 +13,21 @@ MODES={'route1':'全图指针检测','route2':'绿区指针分割'}
 
 class GaugeReader:
     def __init__(self,config_path=None,debug=False,*,device=None,mode=None):
+        path=self._configure(config_path,debug,device,mode)
+        self.weights=(path.parent/self.config['detector']['weights']).resolve()
+        key='full_weights' if self.mode=='route1' else 'crop_weights'
+        self.needle_weights=(path.parent/self.config['needle'][key]).resolve()
+        # The local workspace retains the legacy baselines and crop segmenter.
+        if path == (Path(__file__).parent/'configs/workflow.yaml').resolve():
+            local = Path(__file__).resolve().parents[3] / 'weights'
+            if (local.parent/'scripts/train_route1.py').is_file():
+                self.weights = local / self.weights.name
+                self.needle_weights = local / self.needle_weights.name
+        for p in [self.weights,self.needle_weights]:
+            if not p.is_file():raise FileNotFoundError(p)
+        self.weights_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [self.weights,self.needle_weights]}
+
+    def _configure(self,config_path,debug,device,mode):
         path=Path(config_path).resolve() if config_path else Path(__file__).parent/'configs/workflow.yaml'
         self.config=yaml.safe_load(path.read_text(encoding='utf-8-sig'))
         self.mode=mode or self.config['detection_mode']
@@ -20,16 +35,11 @@ class GaugeReader:
         self.version=self.model_version='gauge-'+self.mode+'-v3.0.0'
         self.yolo_device=device if device is not None else self.config.get('device','cpu')
         self.debug_enabled=debug;self.debug={};self.annotation={}
-        self.weights=(path.parent/self.config['detector']['weights']).resolve()
-        key='full_weights' if self.mode=='route1' else 'crop_weights'
-        self.needle_weights=(path.parent/self.config['needle'][key]).resolve()
-        for p in [self.weights,self.needle_weights]:
-            if not p.is_file():raise FileNotFoundError(p)
-        self.weights_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [self.weights,self.needle_weights]}
         self.config_sha256=hashlib.sha256(path.read_bytes()).hexdigest()
         for confidence in [self.config['detector']['confidence'],self.config['needle']['confidence']]:
             if not 0<float(confidence)<=1:raise ValueError('YOLO confidence must be in (0,1]')
         self._yolo_model=None;self._needle_model=None
+        return path
 
     def _load_yolo(self):
         if self._yolo_model is None:
@@ -77,7 +87,7 @@ class GaugeReader:
             confidence_definition='minimum_green_and_valid_needle_yolo_scores_not_classification_probability',
             required_needle_confidence=self.config['needle']['confidence'],gauge_detection_enabled=False,hsv_used=False,
             angle_definition='undirected_axis_modulo_180_image_right_zero_clockwise',
-            green_interval_definition='not_applicable_no_dial_center',weights_sha256=self.weights_sha256,
+            green_interval_definition=('finite_segment_with_optional_radial_check' if getattr(self,'dual_fit',False) else 'not_applicable_no_dial_center'),weights_sha256=self.weights_sha256,
             needle_model=self.needle_weights.name,needle_input_scope='full_image' if self.mode=='route1' else 'green_crop')
         result=GaugeResult(classification=classification,confidence=values.pop('confidence',0.),
             readability=float(classification!='review'),needle_angle=values.pop('needle_angle',None),
@@ -85,6 +95,9 @@ class GaugeReader:
             needle_model=self.needle_weights.name,**values)
         if self.debug_enabled:self.debug['result']=result.to_dict()
         return result
+
+    def _fit_full(self,image,row,cfg):
+        return fit_pointer(image,row['xyxy'],cfg['fit'],self.debug_enabled)
 
     def read(self,image):
         self.debug={};self.annotation={}
@@ -120,7 +133,7 @@ class GaugeReader:
             ncenter=(np.asarray(row['xyxy'][:2])+row['xyxy'][2:])/2
             if np.linalg.norm(ncenter-center)>diagonal*cfg['association_green_diagonal']:continue
             if self.mode=='route2':fit=fit_mask_axis(image,row.get('mask_polygon',[]),self.debug_enabled)
-            else:fit=fit_pointer(image,row['xyxy'],cfg['fit'],self.debug_enabled)
+            else:fit=self._fit_full(image,row,cfg)
             fit['confidence']=row['confidence'];fits.append(fit)
         if self.debug_enabled:self.debug['fitted_candidates']=[{k:v for k,v in f.items() if k!='debug'} for f in fits]
         fits.sort(key=lambda f:(f['success'],f['confidence']),reverse=True)

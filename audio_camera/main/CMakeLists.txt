@@ -1,6 +1,7 @@
-idf_component_register(SRCS "main.c" "demo.c" "gy_gpio.c" "wifi.c"
-                           "modem_start.c" "modem_at.c" "modem_clock.c" "upload_response.c" "remote_config.c" "modem_http.c" "camera_image.c" "camera_network.c"
-                    INCLUDE_DIRS "." "inc")
+# 登记实际参与编译的源文件。下方故障注入开关只用于定向测试，正式构建保持关闭。
+idf_component_register(SRCS "main.c" "demo.c" "network/wifi.c"
+                           "network/modem_start.c" "network/modem_at.c" "network/modem_clock.c" "protocol/upload_response.c" "protocol/remote_config.c" "network/modem_http.c" "imaging/camera_image.c" "network/camera_network.c"
+                    INCLUDE_DIRS "." "network" "imaging" "protocol")
 
 option(CAMERA_NETWORK_TEST_FAIL_WIFI_UPLOAD "Diagnostic: force first Wi-Fi upload to fail" OFF)
 option(CAMERA_NETWORK_TEST_SKIP_SNTP "Diagnostic: require real HTTP time on Wi-Fi" OFF)

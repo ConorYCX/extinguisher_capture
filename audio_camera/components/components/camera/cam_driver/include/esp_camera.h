@@ -208,6 +208,7 @@ esp_err_t esp_camera_deinit(void);
  * @return pointer to the frame buffer
  */
 camera_fb_t* esp_camera_fb_get(void);
+camera_fb_t* esp_camera_fb_get_timeout(unsigned timeout_ms);
 
 /**
  * @brief Return the frame buffer to be reused again.

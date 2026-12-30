@@ -20,7 +20,7 @@ def annotate_result(image,result,*,needle_mask_polygon=None,**kwargs):
     details=result.get('measurement_details',{})
     texts=[f"{result.get('classification','review').upper()} | {result.get('reason')}",
            f"{result.get('model_version')} | needle threshold {details.get('required_needle_confidence',.5):.2f} | needle score {result.get('needle_confidence',0):.3f}",
-           f"Axis {result.get('needle_angle')} deg (0..180) | finite shaft vs YOLO green rectangle | no dial-center / HSV"]
+           f"Axis {result.get('needle_angle')} deg (0..180) | finite shaft vs YOLO green rectangle"]
     header=np.zeros((105,width,3),np.uint8)
     for i,text in enumerate(texts):cv2.putText(header,text,(8,26+i*30),0,min(.65,width/1800),(240,240,240),1,cv2.LINE_AA)
     return np.vstack([header,canvas])

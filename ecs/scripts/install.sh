@@ -4,17 +4,14 @@ set -euo pipefail
 [[ "${EUID}" -eq 0 ]] || { echo "请以 root 运行。" >&2; exit 1; }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-WEB_ROOT="${WEB_ROOT:-/www/wwwroot/118.31.169.196}"
+WEB_ROOT="${WEB_ROOT:?Set WEB_ROOT to the site directory}"
 WORKER_ROOT="${WORKER_ROOT:-/opt/firecode-worker}"
 SERVICE_USER="${SERVICE_USER:-www}"
 SERVICE_GROUP="${SERVICE_GROUP:-$SERVICE_USER}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
-if [[ -x /www/server/php/82/bin/php ]]; then
-    PHP_BIN="${PHP_BIN:-/www/server/php/82/bin/php}"
-else
-    PHP_BIN="${PHP_BIN:-php}"
-fi
-WEB_FILES=(audio_camera2.php get_pending_images.php recognition_details.php classify_batch.php migrate_db.php view_data2.php control_store.php worker_control.php device_config_ack.php)
+source "$SCRIPT_DIR/php_cli.sh"
+PHP_BIN="$(resolve_php_cli)"
+WEB_FILES=(audio_camera2.php get_pending_images.php recognition_details.php classify_batch.php migrate_db.php review_store.php mini_v1.php view_data2.php control_store.php worker_control.php device_config_ack.php)
 BACKUP_ROOT=""
 trap 'echo "安装中断。若服务已停止，请修复后重试；备份目录：${BACKUP_ROOT:-尚未创建}" >&2' ERR
 
@@ -25,7 +22,7 @@ id "$SERVICE_USER" >/dev/null
 [[ "$WORKER_ROOT" = /* && "$WORKER_ROOT" != / ]] || { echo "Worker 路径必须是绝对目录且不能为 /" >&2; exit 1; }
 "$PYTHON_BIN" -c 'import sys; assert sys.version_info >= (3, 10), "需要 Python >=3.10"'
 (cd "$PACKAGE_ROOT" && sha256sum -c manifest.sha256)
-"$PHP_BIN" -r 'exit(in_array("sqlite", PDO::getAvailableDrivers(), true) ? 0 : 1);'
+check_php_cli
 for name in "${WEB_FILES[@]}"; do
     "$PHP_BIN" -l "$PACKAGE_ROOT/web/$name"
 done
@@ -88,14 +85,14 @@ MIGRATION="$(runuser -u "$SERVICE_USER" -- "$PHP_BIN" "$WEB_ROOT/migrate_db.php"
 printf '%s\n' "$MIGRATION"
 printf '%s' "$MIGRATION" | "$PY" -c 'import json,sys; r=json.load(sys.stdin); assert r.get("code")=="OK", r'
 cd "$WORKER_ROOT"
-runuser -u "$SERVICE_USER" -- "$PY" -B - <<'PY'
-from vision.reader import GaugeReader
-r = GaugeReader(device='cpu')
-assert r.version == 'gauge-route1-v3.0.0'
-assert r.config['needle']['confidence'] == .5
+runuser -u "$SERVICE_USER" -- "$PY" -B - "$(cat "$PACKAGE_ROOT/VERSION")" <<'PY'
+import sys
+from vision.paired import make_reader
+r = make_reader(device='cpu')
+assert r.version == sys.argv[1].strip()
+assert all(0 < step['needle_min'] <= 1 for step in r.steps)
 assert r.mode == 'route1'
-r._load_yolo()
-r._load_needle()
+r.warmup()
 print(r.version, '配置及模型加载成功（CPU）')
 PY
 
@@ -105,7 +102,7 @@ sed -e "s|@SERVICE_USER@|$SERVICE_USER|g" -e "s|@SERVICE_GROUP@|$SERVICE_GROUP|g
 # Preserve the existing site's URL and polling settings on upgrade.
 if [[ ! -f /etc/default/firecode-worker ]]; then
     printf '%s\n' "FIRECODE_SERVER_URL=${FIRECODE_SERVER_URL:-http://127.0.0.1}" \
-        "FIRECODE_SERVER_HOST=${FIRECODE_SERVER_HOST:-118.31.169.196}" \
+        "FIRECODE_SERVER_HOST=${FIRECODE_SERVER_HOST:-$(basename "$WEB_ROOT")}" \
         'FIRECODE_BATCH_SIZE=1' 'FIRECODE_SLEEP_IDLE=30' 'FIRECODE_SLEEP_BUSY=2' \
         > /etc/default/firecode-worker
 fi
