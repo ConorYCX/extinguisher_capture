@@ -10,7 +10,7 @@
 
 1. 按[部署指南](docs/DEPLOY.md)校验发布包，设置站点目录和主机名。PHP CLI 和站点 PHP-FPM 都需启用 PDO SQLite。
 2. 在解压目录执行 `bash scripts/preflight.sh "$WEB_ROOT"`，核对 PHP 路径、扩展、脚本语法和 Python 环境。通过后再执行 `bash scripts/install.sh`，保存脚本输出的备份路径。
-3. 打开 `/view_data2.php`，恢复检测。按设备号和上传日期找到一张新照片，检查原图、标注和判定原因。点击设备号可展开 IMEI 与 ICCID。
+3. 打开 `/view_data2.php`，恢复检测。按设备号和上传日期找到一张新照片，检查原图、标注和判定原因。点击设备号查看 IMEI 与 ICCID，点击同一行的上传时间查看上传接口与固件版本。旧记录缺少的信息不会补猜。
 
 > [!TIP]
 > 宝塔只安装一个 PHP 版本时自动识别。若安装了多个版本，按站点设置指定路径，例如 `export PHP_BIN=/www/server/php/80/bin/php`。执行 `unset PHP_BIN` 可清除之前设置的错误路径。

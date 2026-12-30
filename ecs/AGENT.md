@@ -4,7 +4,7 @@
 
 ## 一张照片的处理路径
 
-1. [上传接口](web/audio_camera2.php) 保存图片，写 SQLite 主库并返回设备配置。旧固件可缺少 IMEI、ICCID 和配置协议号。保留成功响应中历史字段 `imei` 表示客户端设备号的兼容语义，真实硬件标识按字符串处理。新设备的 `config_protocol=1`、[配置存储](web/control_store.php) 和 [设备回执](web/device_config_ack.php) 要联测，详见 [设备协议](docs/DEVICE_CONFIG.md)。
+1. [上传接口](web/audio_camera2.php) 保存图片，写 SQLite 主库并返回设备配置。站点自行维护 `audio_camera1.php`，打包和安装时均排除该文件。服务端记录入口名，旧固件可缺少 IMEI、ICCID、固件版本和配置协议号。归档与人工转库均需保留上传接口和固件版本。保留成功响应中历史字段 `imei` 表示客户端设备号的兼容语义，真实硬件标识按字符串处理。新设备的 `config_protocol=1`、[配置存储](web/control_store.php) 和 [设备回执](web/device_config_ack.php) 要联测，详见 [设备协议](docs/DEVICE_CONFIG.md)。
 2. [Worker](worker/php/detect.py) 从 [任务队列](web/get_pending_images.php) 按租约领取原图，经识别器生成结论与标注图，交 [批量回写](web/classify_batch.php)。保持暂停时仍能上传。修改领取、超时或重试逻辑时检查重复回写和过期租约。
 3. [管理页](web/view_data2.php) 与 [小程序入口](web/mini_v1.php) 共用 [复核逻辑](web/review_store.php)。上传日期按 `upload_time` 当地日筛选，取当日零点至次日零点的左闭右开区间，可与设备号同时使用。保留顶部筛选栏吸顶、设备标识折叠展示。小程序凭证只由可信后端持有，见 [API](docs/MINI_API.md)。
 

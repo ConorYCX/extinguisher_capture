@@ -234,7 +234,7 @@ if ($unconfirmed) $filters['unconfirmed'] = 1;
 .toolbar input[type=date]{height:34px;border:1px solid #bcc5cd;background:#fff;padding:0 8px;color:inherit;font:inherit}
 .toolbar label{display:inline-flex;align-items:center;gap:6px;color:#46515b;font-size:14px}
 .device summary{cursor:pointer;color:#086b46;font-weight:600;overflow-wrap:anywhere}
-.device{min-width:95px;max-width:245px}
+.upload-meta div{overflow-wrap:anywhere}.device.upload-meta div{white-space:normal}.device{min-width:95px;max-width:245px}
 .device div{margin-top:6px;font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums;white-space:nowrap}
 .actions .btn,.status{white-space:nowrap}
 .status.pending{color:#8a4c00;font-weight:bold}
@@ -309,7 +309,11 @@ if ($unconfirmed) $filters['unconfirmed'] = 1;
 <details class="device">
 <summary title="点击查看 IMEI 和 ICCID"><?= h($row['client_id']) ?></summary>
 <div>IMEI　<?= h($row['imei'] ?? '未上报') ?><br>ICCID　<?= h($row['iccid'] ?? '未上报') ?></div>
-</details></td><td><?= h($row['upload_time']) ?></td>
+</details></td><td>
+<details class="device upload-meta">
+<summary title="点击查看上传接口和固件版本"><?= h($row['upload_time']) ?></summary>
+<div>上传接口　<?= h($row['upload_endpoint'] ?? '历史未记录') ?><br>固件版本　<?= h($row['firmware_version'] ?? '未上报') ?></div>
+</details></td>
 <td><?php $original_url = safe_local_image_url($row['image_path'] ?? null); if ($original_url !== null): ?><img class="thumb" src="<?= h($original_url) ?>" onclick="preview(this.src)" alt="压力表原图" loading="lazy"><?php else: ?><span class="muted">无原图</span><?php endif; ?></td>
 <td><?php $annotation_url = safe_local_image_url($row['annotation_path'] ?? null); if ($annotation_url !== null): ?><img class="thumb" src="<?= h($annotation_url) ?>" onclick="preview(this.src)" alt="表盘、绿色范围与指针标注图" loading="lazy"><?php else: ?><span class="muted">未生成／旧记录</span><?php endif; ?></td>
 <?php $awaiting = $view === 'abnormal' && empty($row['human_decision']); ?>

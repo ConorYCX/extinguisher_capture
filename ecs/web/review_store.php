@@ -110,7 +110,7 @@ function manual_review(int $id, string $classification, array $paths, bool $from
             $changed = $update->rowCount();
         } else {
             // 不复制归档库的自增主键，防止与目标库中无关的图片冲突。
-            $columns = 'client_id, imei, iccid, upload_time, image_path, confidence, readability,
+            $columns = 'client_id, imei, iccid, upload_endpoint, firmware_version, upload_time, image_path, confidence, readability,
                         needle_angle, green_interval, model_version, reason, lease_token, result_hash,
                         reason_text, reasons_json, measurement_details_json, dial_background_json, annotation_path';
             $origin = $from_abnormal ? 'original_id, classified_at, machine_classification'

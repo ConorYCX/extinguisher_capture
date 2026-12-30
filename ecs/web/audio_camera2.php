@@ -22,6 +22,9 @@ function optional_identifier(string $field, string $pattern): ?string
     $value = trim($value);
     return preg_match($pattern, $value) === 1 ? $value : null;
 }
+// 同一份脚本可在站点以不同文件名部署，入口由服务器确定。
+$endpoint = basename($_SERVER['SCRIPT_FILENAME'] ?? __FILE__);
+$firmware = optional_identifier('firmware_version', '/^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$/D');
 $imei = optional_identifier('imei', '/^[0-9]{15}$/D');
 $iccid = optional_identifier('iccid', '/^[0-9A-Fa-f]{18,22}$/D');
 
@@ -65,6 +68,8 @@ try {
         client_id TEXT NOT NULL, 
         imei TEXT,
         iccid TEXT,
+        upload_endpoint TEXT,
+        firmware_version TEXT,
         upload_time TEXT NOT NULL, 
         image_path TEXT,  
         status INTEGER DEFAULT 0,
@@ -84,7 +89,7 @@ try {
     )");
 
     $columns = $conn->query('PRAGMA table_info(device_data)')->fetchAll(PDO::FETCH_COLUMN, 1);
-    foreach (array_diff(['imei', 'iccid'], array_map('strtolower', $columns)) as $column) {
+    foreach (array_diff(['imei', 'iccid', 'upload_endpoint', 'firmware_version'], array_map('strtolower', $columns)) as $column) {
         $conn->exec("ALTER TABLE device_data ADD COLUMN $column TEXT");
     }
     // 回包丢失会触发同一 JPEG 重传。独立保存去重键，队列记录归档后仍然生效。
@@ -108,9 +113,9 @@ try {
         $destination = $base_dir.'/'.$relative_path;
         if (!move_uploaded_file($tmp, $destination)) throw new RuntimeException('Cannot save upload');
         $saved = $destination;
-        $stmt = $conn->prepare("INSERT INTO device_data (client_id, imei, iccid, upload_time, image_path, status)
-                               VALUES (?, ?, ?, ?, ?, 0)");
-        $stmt->execute([$client_id, $imei, $iccid, $time, $relative_path]);
+        $stmt = $conn->prepare("INSERT INTO device_data (client_id, imei, iccid, upload_endpoint, firmware_version, upload_time, image_path, status)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, 0)");
+        $stmt->execute([$client_id, $imei, $iccid, $endpoint, $firmware, $time, $relative_path]);
         $conn->prepare("INSERT OR REPLACE INTO upload_receipts VALUES (?, ?)")->execute([$key, $relative_path]);
     }
     $conn->exec('COMMIT');

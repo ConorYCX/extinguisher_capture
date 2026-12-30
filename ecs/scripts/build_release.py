@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[2]
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
     ecs=ROOT/'ecs';version=(ecs/'VERSION').read_text(encoding='utf-8-sig').strip()
-    required=['scripts/php_cli.sh','worker/vision/dual.py','docs/WORKFLOW.md','web/mini_v1.php','web/review_store.php','worker/vision/paired.py','worker/vision/configs/selection.json','web/view_data2.php','worker/php/detect.py','worker/vision/reader.py','worker/vision/configs/workflow.yaml',
+    required=['web/audio_camera2.php','scripts/php_cli.sh','worker/vision/dual.py','docs/WORKFLOW.md','web/mini_v1.php','web/review_store.php','worker/vision/paired.py','worker/vision/configs/selection.json','web/view_data2.php','worker/php/detect.py','worker/vision/reader.py','worker/vision/configs/workflow.yaml',
               'worker/vision/geometry.py','worker/vision/pointer.py','scripts/install.sh','web/control_store.php','web/device_config_ack.php','web/worker_control.php']
     for name in required:
         if not (ecs/name).is_file():raise FileNotFoundError(name)
@@ -25,7 +25,7 @@ def main():
     assert not any((ecs/'web'/name).exists() for name in ('database','logs','audio_camera'))
     assert not list(ecs.rglob('*.env'))
     assert not list(ecs.rglob('*.db')) and not list(ecs.rglob('*.log'))
-    files=sorted(p for p in ecs.rglob('*') if p.is_file() and p.name!='manifest.sha256' and p.suffix!='.pyc' and '__pycache__' not in p.parts)
+    files=sorted(p for p in ecs.rglob('*') if p.is_file() and p.name not in ('manifest.sha256','audio_camera1.php') and p.suffix!='.pyc' and '__pycache__' not in p.parts)
     hashes={p.relative_to(ecs).as_posix():digest(p) for p in files}
     manifest=ecs/'manifest.sha256';manifest.write_text(''.join(f'{h}  {name}\n' for name,h in hashes.items()),encoding='ascii',newline='\n')
     out=ROOT/'releases';out.mkdir(exist_ok=True);archive=out/f'firecode-ecs-{version}.tar.gz'

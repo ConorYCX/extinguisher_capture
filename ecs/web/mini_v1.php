@@ -33,7 +33,7 @@ function mini_record(string $view, array $r, bool $detail): array {
         'has_annotation'=>safe_local_image_url($r['annotation_path'] ?? null)!==null
     ];
     if ($detail) {
-        foreach (['imei','iccid','reason','model_version','needle_angle','readability'] as $field)
+        foreach (['imei','iccid','upload_endpoint','firmware_version','reason','model_version','needle_angle','readability'] as $field)
             $data[$field]=$r[$field] ?? null;
     }
     return $data;

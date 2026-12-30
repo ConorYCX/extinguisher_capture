@@ -12,6 +12,7 @@
 #include "nvs.h"
 #include "esp_rom_uart.h"
 #include "esp_timer.h"
+#include "esp_ota_ops.h"
 #include "mbedtls/base64.h"
 #include <string.h>
 
@@ -189,6 +190,7 @@ static bool upload(const camera_fb_t *fb, char *stamp, unsigned stage, const cha
     snprintf(battery, sizeof(battery), "%.2f", modem_vbat_value);
     snprintf(signal, sizeof(signal), "%d", modem_rssi);
     const field_t fields[] = {
+        {"firmware_version", esp_ota_get_app_description()->version},
         {"client_id", id}, {"config_protocol", "1"}, {"sleep_time_ok", ok}, {"sleep_time_err", fail},
         // POST 的 imei 是模组硬件号。旧 PHP 回包里的 imei 仍然是 client_id。
         {"imei", modem_imei}, {"iccid", modem_iccid}, {"sn", modem_sn}, {"imsi", modem_imsi},
