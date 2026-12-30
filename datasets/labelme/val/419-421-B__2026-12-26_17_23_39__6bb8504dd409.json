@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          894.7373657226562,
+          827.666748046875
+        ],
+        [
+          979.950927734375,
+          1037.31201171875
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          1014.6329345703125,
+          665.505859375
+        ],
+        [
+          1271.8983154296875,
+          977.1452026367188
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          854.409912109375,
+          884.898681640625
+        ],
+        [
+          1104.3961181640625,
+          1070.913330078125
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          560.8269653320312,
+          810.7661743164062
+        ],
+        [
+          888.134521484375,
+          1067.80419921875
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/val/419-421-B__2026-12-26_17_23_39__6bb8504dd409.jpg",
+  "imageData": null,
+  "imageHeight": 1536,
+  "imageWidth": 2048
+}

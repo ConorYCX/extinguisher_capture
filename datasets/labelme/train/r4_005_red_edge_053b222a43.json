@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1007.642,
+          513.389
+        ],
+        [
+          1150.286,
+          611.226
+        ]
+      ],
+      "group_id": null,
+      "description": "visual estimate from magnified image after 1213.pt and v2 check + v2",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          1054.619,
+          504.653
+        ],
+        [
+          1234.692,
+          798.809
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          938.245,
+          366.755
+        ],
+        [
+          1137.957,
+          556.93
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          666.898,
+          369.512
+        ],
+        [
+          948.982,
+          557.482
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/r4_005_red_edge_053b222a43.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

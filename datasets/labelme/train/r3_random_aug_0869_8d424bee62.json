@@ -1,0 +1,78 @@
+{
+  "version": "5.6.1",
+  "flags": {},
+  "imagePath": "../../images/train/r3_random_aug_0869_8d424bee62.jpg",
+  "imageData": null,
+  "imageHeight": 2311,
+  "imageWidth": 1909,
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          666.102,
+          860.588
+        ],
+        [
+          829.728,
+          1028.916
+        ]
+      ],
+      "group_id": null,
+      "description": "rotated source (1213.pt did not corroborate)",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          850.542,
+          773.723
+        ],
+        [
+          1222.759,
+          1046.328
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt + rotated source",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          624.357,
+          740.746
+        ],
+        [
+          929.212,
+          1003.276
+        ]
+      ],
+      "group_id": null,
+      "description": "rotated source (1213.pt did not corroborate)",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          464.26,
+          837.687
+        ],
+        [
+          758.373,
+          1210.314
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt + rotated source",
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ]
+}

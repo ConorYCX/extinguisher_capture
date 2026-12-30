@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          670.0,
+          464.0
+        ],
+        [
+          790.0,
+          594.0
+        ]
+      ],
+      "group_id": null,
+      "description": "visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          554.3571428571429,
+          390.0
+        ],
+        [
+          845.5015258789062,
+          639.7197265625
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 prelabel",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          800.7857142857142,
+          372.14285714285717
+        ],
+        [
+          1036.5,
+          532.8571428571429
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 prelabel",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          963.1676635742188,
+          446.8072204589844
+        ],
+        [
+          1163.8209228515625,
+          697.9189453125
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 prelabel",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/2026-12-27_20_32_19_红区.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

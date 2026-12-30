@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1086.5,
+          881.25
+        ],
+        [
+          1170.5,
+          1002.0
+        ]
+      ],
+      "group_id": null,
+      "description": "visual estimate from magnified image after 1213.pt and v2 check",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          793.211,
+          904.233
+        ],
+        [
+          1144.651,
+          1121.12
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          666.88,
+          791.19
+        ],
+        [
+          871.174,
+          1024.136
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          650.552,
+          512.324
+        ],
+        [
+          834.977,
+          829.926
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/r4_013_red_214360b793.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

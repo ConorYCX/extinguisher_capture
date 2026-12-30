@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          900.0,
+          352.0
+        ],
+        [
+          954.0,
+          572.0
+        ]
+      ],
+      "group_id": null,
+      "description": "visual correction after 1213.pt",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          542.1837142857142,
+          464.29057142857147
+        ],
+        [
+          743.6428571428571,
+          804.2857142857142
+        ]
+      ],
+      "group_id": null,
+      "description": "same-scene zone",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          614.267,
+          316.0277142857143
+        ],
+        [
+          807.753,
+          514.8067142857143
+        ]
+      ],
+      "group_id": null,
+      "description": "same-scene zone",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          785.5267142857143,
+          282.21957142857144
+        ],
+        [
+          1078.3107142857148,
+          455.90757142857143
+        ]
+      ],
+      "group_id": null,
+      "description": "same-scene zone",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/val/yellow_415-417-B_2026-12-26_20_51_00.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

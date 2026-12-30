@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1184.8005302473132,
+          933.3052033688507
+        ],
+        [
+          1373.3542690979243,
+          1064.2498360353784
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          885.3363081180117,
+          1043.4180016213288
+        ],
+        [
+          1219.7744924258034,
+          1236.6031592707263
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          1139.8888593824693,
+          952.6910863262794
+        ],
+        [
+          1399.3902960703924,
+          1200.2209317902566
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          1217.537067293845,
+          643.6051106391021
+        ],
+        [
+          1485.6622968747686,
+          1021.804482260563
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/AUG_R1_cd751bd060bed7.jpg",
+  "imageData": null,
+  "imageHeight": 1790,
+  "imageWidth": 2232
+}

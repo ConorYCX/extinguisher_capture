@@ -1,0 +1,78 @@
+{
+  "version": "5.6.1",
+  "flags": {},
+  "imagePath": "../../images/val/r4_041_red_2839974c68.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773,
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          629.637,
+          552.024
+        ],
+        [
+          778.229,
+          620.636
+        ]
+      ],
+      "group_id": null,
+      "description": "visual estimate from magnified image after 1213.pt and v2 check + v2",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          592.158,
+          453.276
+        ],
+        [
+          753.058,
+          739.533
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          657.121,
+          310.395
+        ],
+        [
+          880.257,
+          515.243
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          834.241,
+          292.497
+        ],
+        [
+          1137.577,
+          462.084
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ]
+}

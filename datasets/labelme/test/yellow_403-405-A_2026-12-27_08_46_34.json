@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          968.0,
+          413.2857142857142
+        ],
+        [
+          1157.9285714285713,
+          525.7142857142857
+        ]
+      ],
+      "group_id": null,
+      "description": "visual correction after 1213.pt",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          622.705,
+          209.142
+        ],
+        [
+          915.328,
+          437.968
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          897.399,
+          250.102
+        ],
+        [
+          1105.7,
+          411.511
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          1025.653,
+          346.027
+        ],
+        [
+          1214.216,
+          630.826
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/test/yellow_403-405-A_2026-12-27_08_46_34.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1066.7458276244215,
+          1309.2355174830616
+        ],
+        [
+          1228.192903057,
+          1487.9250457609005
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          1086.0300523628496,
+          996.1756638952108
+        ],
+        [
+          1322.6531542105172,
+          1337.4659268651521
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          1039.4755440020058,
+          1266.3692160399423
+        ],
+        [
+          1303.7723144682568,
+          1544.943682923913
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          758.233275443037,
+          1372.1246060236253
+        ],
+        [
+          1130.8283076484745,
+          1624.5924309145475
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/AUG_R1_fb5420aa2c33a3.jpg",
+  "imageData": null,
+  "imageHeight": 2238,
+  "imageWidth": 1800
+}

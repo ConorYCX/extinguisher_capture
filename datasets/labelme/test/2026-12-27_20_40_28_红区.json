@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "imagePath": "../../images/test/2026-12-27_20_40_28_红区.jpg",
+  "imageWidth": 1773,
+  "imageHeight": 1330,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          996,
+          505
+        ],
+        [
+          1172,
+          639
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "visual estimate",
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          1023.5814819335938,
+          416.44903564453125
+        ],
+        [
+          1201.7860107421875,
+          673.951416015625
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "1213 prelabel",
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          1088.82861328125,
+          629.7847290039062
+        ],
+        [
+          1229.7222900390625,
+          840.7308349609375
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "1213 prelabel",
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          902.5494384765625,
+          771.9708862304688
+        ],
+        [
+          1160.2890625,
+          971.6571044921875
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "1213 prelabel",
+      "mask": null
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1176.1247302660024,
+          735.0556799824437
+        ],
+        [
+          1387.627951005165,
+          826.8564026761642
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          1082.367020699807,
+          371.0704204038477
+        ],
+        [
+          1413.9063073523457,
+          680.679531976733
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          1264.850405600102,
+          595.1462389527412
+        ],
+        [
+          1493.9112169246716,
+          886.342312414461
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          1121.6213291392332,
+          832.8902263445344
+        ],
+        [
+          1435.4709730305574,
+          1143.9983059485676
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/AUG_R1_cccac7355ddef0.jpg",
+  "imageData": null,
+  "imageHeight": 1702,
+  "imageWidth": 2170
+}

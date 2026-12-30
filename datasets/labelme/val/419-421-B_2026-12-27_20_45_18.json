@@ -1,0 +1,81 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "imagePath": "../../images/val/419-421-B_2026-12-27_20_45_18.jpg",
+  "imageHeight": 1330,
+  "imageWidth": 1773,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "needle",
+      "shape_type": "rectangle",
+      "points": [
+        [
+          933,
+          789
+        ],
+        [
+          1067,
+          915
+        ]
+      ],
+      "group_id": null,
+      "flags": {},
+      "description": "round2 visual estimate"
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          930.8317260742188,
+          668.4345092773438
+        ],
+        [
+          1144.5447998046875,
+          950.4037475585938
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8708",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          782.7911376953125,
+          862.3043823242188
+        ],
+        [
+          997.1213989257812,
+          1025.52880859375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9277",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          541.6028442382812,
+          794.40478515625
+        ],
+        [
+          813.0159301757812,
+          1011.3929443359375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9139",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ]
+}

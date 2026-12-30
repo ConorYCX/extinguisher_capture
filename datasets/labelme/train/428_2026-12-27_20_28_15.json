@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          746.0,
+          804.0
+        ],
+        [
+          832.0,
+          958.0
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          672.2142857142857,
+          825.7142857142857
+        ],
+        [
+          948.9569091796875,
+          978.4092407226562
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8411",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          551.2694789341518,
+          695.5013514927455
+        ],
+        [
+          735.7887660435268,
+          902.3488246372767
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9328",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          524.0184326171875,
+          439.9917864118303
+        ],
+        [
+          711.9662475585938,
+          729.0153459821428
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9253",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/428_2026-12-27_20_28_15.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

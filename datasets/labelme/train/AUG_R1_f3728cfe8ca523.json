@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1059.0910007454875,
+          1143.1628579490016
+        ],
+        [
+          1233.8479095260318,
+          1276.1175539532856
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          808.2306527096528,
+          1278.4401220257973
+        ],
+        [
+          1182.215596696878,
+          1541.7758526379612
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          1044.1094802388989,
+          1123.1871499996737
+        ],
+        [
+          1295.0546049723414,
+          1389.7055000084551
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          992.8751565237789,
+          830.4836728133233
+        ],
+        [
+          1266.3659782681254,
+          1190.8551305581723
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/AUG_R1_f3728cfe8ca523.jpg",
+  "imageData": null,
+  "imageHeight": 2276,
+  "imageWidth": 1856
+}

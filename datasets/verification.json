@@ -1,0 +1,74 @@
+{
+  "orphans": [],
+  "counts": {
+    "train": 4101,
+    "val": 171,
+    "test": 154
+  },
+  "classes": {
+    "four_class": [
+      "needle",
+      "red",
+      "green",
+      "yellow"
+    ],
+    "needle": [
+      "needle"
+    ],
+    "colors": [
+      "red",
+      "green",
+      "yellow"
+    ]
+  },
+  "jpeg_trimmed": 7,
+  "source_roots": {
+    "train": 1328,
+    "val": 145,
+    "test": 138
+  },
+  "groups": {
+    "train": [
+      "2026-11-02_white_dial",
+      "407",
+      "408-410",
+      "411-413",
+      "412-414-416",
+      "418-420",
+      "420-1",
+      "426",
+      "427-429",
+      "428",
+      "431",
+      "433-435",
+      "441-447",
+      "abnormal_photos",
+      "legacy_blue_dial",
+      "photos_2020-01",
+      "photos_2026-10",
+      "photos_cloud_5",
+      "photos_cloud_7",
+      "photos_cloud_8",
+      "sunnyhouse"
+    ],
+    "val": [
+      "409",
+      "415-417",
+      "419-421",
+      "424"
+    ],
+    "test": [
+      "403-405",
+      "404",
+      "406",
+      "423"
+    ]
+  },
+  "cross_split_min_phash_distance": 8,
+  "cross_split_max_gray_corr": 0.9252137541770935,
+  "ultralytics_verified_pairs": 13278,
+  "aligned_splits": true,
+  "source_and_device_isolation": true,
+  "legacy_overlap_val_test": 0,
+  "box_roundtrip": true
+}

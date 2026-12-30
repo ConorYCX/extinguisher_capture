@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "imagePath": "../../images/train/2026-10-22_15_26_12.jpg",
+  "imageHeight": 1536,
+  "imageWidth": 2048,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1094.6722412109375,
+          704.1375122070312
+        ],
+        [
+          1286.7122802734375,
+          781.7466430664062
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.7254",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          1073.6873779296875,
+          385.5687561035156
+        ],
+        [
+          1315.829345703125,
+          647.2742309570312
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8727",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          1165.748291015625,
+          600.6065673828125
+        ],
+        [
+          1333.6943359375,
+          833.2953491210938
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.5909",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          1020.2986450195312,
+          783.77099609375
+        ],
+        [
+          1286.519775390625,
+          1026.00927734375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.6923",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ]
+}

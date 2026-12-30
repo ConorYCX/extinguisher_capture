@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "imagePath": "../../images/train/2026-11-02_19_54_53.jpg",
+  "imageHeight": 1536,
+  "imageWidth": 2048,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          721.7637329101562,
+          603.9260864257812
+        ],
+        [
+          876.056396484375,
+          707.891845703125
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.7736",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          830.689208984375,
+          721.3375244140625
+        ],
+        [
+          1097.4271240234375,
+          863.7979736328125
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8699",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          699.279052734375,
+          583.4708862304688
+        ],
+        [
+          904.52490234375,
+          807.7211303710938
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8976",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          688.5709228515625,
+          302.2613525390625
+        ],
+        [
+          871.59814453125,
+          619.3108520507812
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9134",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ]
+}

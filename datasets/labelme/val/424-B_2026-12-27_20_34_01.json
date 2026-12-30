@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          782.9285714285714,
+          700.7142857142857
+        ],
+        [
+          921.0,
+          842.0
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          692.5987548828125,
+          701.1890869140625
+        ],
+        [
+          941.6246337890625,
+          912.28515625
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8900",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          619.875244140625,
+          532.5277709960938
+        ],
+        [
+          775.7237548828125,
+          752.0571899414062
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8439",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          648.892822265625,
+          305.1336364746094
+        ],
+        [
+          897.2373046875,
+          563.2630615234375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8984",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/val/424-B_2026-12-27_20_34_01.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

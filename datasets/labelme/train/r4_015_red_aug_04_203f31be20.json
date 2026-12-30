@@ -1,0 +1,78 @@
+{
+  "version": "5.6.1",
+  "flags": {},
+  "imagePath": "../../images/train/r4_015_red_aug_04_203f31be20.jpg",
+  "imageData": null,
+  "imageHeight": 1635,
+  "imageWidth": 1988,
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          919.571278,
+          963.641595
+        ],
+        [
+          1014.011067,
+          1134.430581
+        ]
+      ],
+      "group_id": null,
+      "description": "Affine transform of reviewed LabelMe seed",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          812.586003,
+          982.05492
+        ],
+        [
+          1120.892897,
+          1193.03795
+        ]
+      ],
+      "group_id": null,
+      "description": "Affine transform of reviewed LabelMe seed",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          637.664137,
+          946.848699
+        ],
+        [
+          874.459766,
+          1180.870969
+        ]
+      ],
+      "group_id": null,
+      "description": "Affine transform of reviewed LabelMe seed",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          546.796443,
+          708.87249
+        ],
+        [
+          788.831766,
+          1044.876178
+        ]
+      ],
+      "group_id": null,
+      "description": "Affine transform of reviewed LabelMe seed",
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ]
+}

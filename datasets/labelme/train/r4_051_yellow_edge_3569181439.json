@@ -1,0 +1,78 @@
+{
+  "version": "5.6.1",
+  "flags": {},
+  "imagePath": "../../images/train/r4_051_yellow_edge_3569181439.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773,
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          941.0,
+          497.5
+        ],
+        [
+          1113.5,
+          600.0
+        ]
+      ],
+      "group_id": null,
+      "description": "visual estimate from magnified image after 1213.pt and v2 check",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          718.567,
+          808.23
+        ],
+        [
+          1000.342,
+          960.45
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          937.689,
+          700.417
+        ],
+        [
+          1143.887,
+          902.418
+        ]
+      ],
+      "group_id": null,
+      "description": "1213.pt, checked against source",
+      "shape_type": "rectangle",
+      "flags": {}
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          983.971,
+          457.853
+        ],
+        [
+          1185.936,
+          739.215
+        ]
+      ],
+      "group_id": null,
+      "description": "same-scene zone",
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ]
+}

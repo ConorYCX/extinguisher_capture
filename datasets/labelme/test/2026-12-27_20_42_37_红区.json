@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          768.6428571428571,
+          225.71428571428572
+        ],
+        [
+          906.0,
+          469.0
+        ]
+      ],
+      "group_id": null,
+      "description": "visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          716.8975045340402,
+          158.43042646135603
+        ],
+        [
+          1011.5,
+          365.0
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 prelabel",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          985.4637712751116,
+          197.74616350446428
+        ],
+        [
+          1222.2142857142856,
+          407.8571428571429
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 prelabel",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          1084.554443359375,
+          357.6274719238281
+        ],
+        [
+          1271.9207763671875,
+          657.202392578125
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 prelabel",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/test/2026-12-27_20_42_37_红区.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

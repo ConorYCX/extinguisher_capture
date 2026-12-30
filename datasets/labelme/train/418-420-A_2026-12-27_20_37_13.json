@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          723.0,
+          645.0
+        ],
+        [
+          868.6428571428571,
+          782.8571428571429
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          659.534912109375,
+          698.0419921875
+        ],
+        [
+          926.6500244140625,
+          901.3040771484375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8716",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          574.4885864257812,
+          522.9412231445312
+        ],
+        [
+          736.314453125,
+          752.7012329101562
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8634",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          593.1914672851562,
+          280.9641418457031
+        ],
+        [
+          838.3582763671875,
+          550.7796630859375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9110",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/418-420-A_2026-12-27_20_37_13.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          630.0,
+          365.0
+        ],
+        [
+          754.0,
+          525.0
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          482.9285714285715,
+          265.00000000000006
+        ],
+        [
+          780.7293090820312,
+          578.2353515625
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.5708",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          754.3571428571429,
+          254.28571428571433
+        ],
+        [
+          980.955810546875,
+          456.2049255371094
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8924",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          930.572509765625,
+          349.9335021972656
+        ],
+        [
+          1154.33837890625,
+          625.4345703125
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8978",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/412-414-416-A_2026-12-27_20_39_27.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

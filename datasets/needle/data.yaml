@@ -1,0 +1,7 @@
+# 图片统一存放在 ../images；训练前在本目录建立名为 images 的目录链接或副本。
+train: images/train
+val: images/val
+test: images/test
+nc: 1
+names:
+  0: needle

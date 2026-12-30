@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          1029.9355109579296,
+          650.2687282220791
+        ],
+        [
+          1127.6710690261796,
+          811.9387898015336
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          1152.8384430668366,
+          546.0378443625732
+        ],
+        [
+          1487.6385658789084,
+          843.8234902546224
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          953.7548271097733,
+          580.2253021064171
+        ],
+        [
+          1191.2055827431893,
+          770.5664416997668
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          824.7143513850909,
+          668.4583780037266
+        ],
+        [
+          1053.4353450249846,
+          981.3038089993108
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/AUG_R1_9cc9cb3bae365b.jpg",
+  "imageData": null,
+  "imageHeight": 1824,
+  "imageWidth": 2254
+}

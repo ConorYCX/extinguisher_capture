@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          971.0,
+          679.0
+        ],
+        [
+          1109.0,
+          761.0
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          965.0714285714286,
+          597.1428571428571
+        ],
+        [
+          1190.0714285714284,
+          886.4285714285714
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8906",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          982.9285714285714,
+          382.8571428571429
+        ],
+        [
+          1190.476806640625,
+          621.4954833984375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.8242",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          765.298828125,
+          280.2994791666667
+        ],
+        [
+          1040.5102851390839,
+          470.5488455295563
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 same-scene zone",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/420-1_2026-12-27_09_58_09.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}

@@ -1,0 +1,82 @@
+{
+  "version": "6.3.1",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "needle",
+      "points": [
+        [
+          786.5,
+          779.2857142857142
+        ],
+        [
+          872.2142857142857,
+          900.7142857142857
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 visual estimate",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "green",
+      "points": [
+        [
+          566.783464704241,
+          685.2738647460938
+        ],
+        [
+          767.297136579241,
+          900.24755859375
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9237",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "yellow",
+      "points": [
+        [
+          529.2890363420759,
+          395.34840611049106
+        ],
+        [
+          772.2142857142857,
+          690.0
+        ]
+      ],
+      "group_id": null,
+      "description": "1213 0.9262",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    },
+    {
+      "label": "red",
+      "points": [
+        [
+          726.0367416143417,
+          802.0205008983612
+        ],
+        [
+          1025.7857142857142,
+          979.2857142857142
+        ]
+      ],
+      "group_id": null,
+      "description": "round2 same-scene zone",
+      "shape_type": "rectangle",
+      "flags": {},
+      "mask": null
+    }
+  ],
+  "imagePath": "../../images/train/411-413-A_2026-12-27_20_39_33.jpg",
+  "imageData": null,
+  "imageHeight": 1330,
+  "imageWidth": 1773
+}
